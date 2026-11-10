@@ -43,14 +43,400 @@ HARD RULES
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>window.__SAMAI_SCO={"id":"U03_L02","u":3,"l":2,"kind":"lesson","headerScrolls":true,"inner":true};</script>
+<script id="samai-scorm">
+/* ===== SAMAI 2 — one page of the course as a SCORM 2004 SCO (owner, 2026-10-22: «ابدأ بتحويل الدورة الى سكورم… خذ التجربة
+   التي هناك والمشاكل وحلولها وطبقها هنا»). The experience of the PDPL course on Athka X (وثائق/دليل-سكورم-ومنصة-أذكى-X.md):
+   · the platform shows the content in an iframe as tall as the content, scrolled by a box of its own: VIEW knows the part of the
+     page the learner sees (html.pd-tall, --pd-vtop, --pd-vh, --pd-vgap) — PDPL §4.2/4.3;
+   · a page opens at its top (hostTop) — PDPL §4.1;
+   · the sticky header with its reading line and the lesson index follow the part the learner sees (sticky cannot work in a
+     frame that never scrolls), the index marks the section in view and the line how far the learner has read — PDPL §4.2;
+   · the tours' full screen takes the part the learner sees and holds the platform's box still — PDPL §4.2 (pmax);
+   · no browser tooltips (noTips) — PDPL §4.5;
+   · no page-to-page navigation: the platform moves between items (the bottom «السابق / التالي» goes, links to other pages
+     stop being links);
+   · progress under stable keys (never location.pathname, which changes each launch): samai2:U<nn>:L<mm> — PDPL §4.12;
+   · a lesson reports its progress (the sections seen, cmi.progress_measure), its completion once every section was seen, and
+     keeps them in cmi.suspend_data, merged with the browser's copy; a unit's intro and the course's intro: complete once seen.
+   window.__SAMAI_SCO = { id: 'U01_L01', u: 1, l: 1, kind: 'lesson' | 'unit' | 'intro' } is written by scorm-pack.js. */
+(function () {
+  'use strict';
+  if (window.__samaiSco) return; window.__samaiSco = 1;
+  var S = window.__SAMAI_SCO || {};
+  var reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* ---------- VIEW: the part of the document the learner sees inside a tall LMS frame (from pd-polish.js) ---------- */
+  var VIEW = (function () {
+    var root = document.documentElement, fe = null, pw = null, tall = false, top = 0, h = innerHeight, subs = [];
+    try { if (window.parent !== window && window.frameElement) { fe = window.frameElement; pw = window.parent; void pw.innerHeight; } } catch (e) { fe = null; pw = null; }
+    function measure() {
+      tall = false; top = 0; h = innerHeight;
+      if (fe && pw) { try {
+        var r = fe.getBoundingClientRect(), T = 0, B = pw.innerHeight;
+        for (var b = fe.parentElement; b && b !== pw.document.documentElement; b = b.parentElement) {
+          var cs = pw.getComputedStyle(b); if (cs.overflowY === 'visible') continue;
+          var q = b.getBoundingClientRect(), bt = q.top + (parseFloat(cs.borderTopWidth) || 0); T = Math.max(T, bt); B = Math.min(B, bt + b.clientHeight);
+        }
+        if (B > T && innerHeight > B - T + 40) { tall = true; top = Math.max(0, T - r.top); h = Math.max(0, Math.min(innerHeight, B - r.top) - top); }
+      } catch (e) { } }
+      root.classList.toggle('pd-tall', tall);
+      root.style.setProperty('--pd-vtop', top + 'px'); root.style.setProperty('--pd-vh', h + 'px'); root.style.setProperty('--pd-vgap', Math.max(0, innerHeight - top - h) + 'px');
+    }
+    var raf = 0, late = 0, run = function () { measure(); subs.forEach(function (f) { try { f(); } catch (e) { } }); };
+    function update() { cancelAnimationFrame(raf); raf = requestAnimationFrame(run); clearTimeout(late); late = setTimeout(run, 180); }
+    /* while the platform scrolls (owner, 2026-10-23: the header and the index shook up and down on Athka X): at once, in the
+       scroll event itself — a frame later is a visible jump back — and once more only when the scrolling has stopped */
+    function scrolled() { cancelAnimationFrame(raf); run(); clearTimeout(late); late = setTimeout(run, 160); }
+    measure(); addEventListener('resize', update);
+    /* a page opens at its top: the platform keeps its own box where the last item left it */
+    (function () {
+      try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { }
+      var moved = false, t0 = Date.now(), mark = function () { moved = true; };
+      var toTop = function () {
+        if (moved || Date.now() - t0 > 4000) return;
+        try { if (location.hash && location.hash.length > 1 && document.getElementById(location.hash.slice(1))) return; } catch (e) { }
+        window.scrollTo(0, 0);
+        if (!fe || !pw) { try { if (window.parent !== window) window.parent.postMessage({ type: 'pd:scroll-top' }, '*'); } catch (e) { } return; }
+        try {
+          var D = pw.document, b = fe.parentElement;
+          for (; b && b !== D.body && b !== D.documentElement; b = b.parentElement) { var cs = pw.getComputedStyle(b); if (/(auto|scroll)/.test(cs.overflowY) && b.scrollHeight > b.clientHeight + 2) b.scrollTop = 0; }
+          pw.scrollTo(0, 0);
+        } catch (e) { }
+      };
+      toTop();
+      [120, 400, 900, 1600].forEach(function (ms) { setTimeout(toTop, ms); });
+      addEventListener('load', function () { toTop(); setTimeout(toTop, 300); });
+      ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (t) { addEventListener(t, mark, { passive: true }); if (pw) try { pw.addEventListener(t, mark, { passive: true }); } catch (e) { } });
+    })();
+    if (pw) { try { pw.addEventListener('scroll', scrolled, { passive: true }); pw.document.addEventListener('scroll', scrolled, { passive: true, capture: true }); pw.addEventListener('resize', update); } catch (e) { } }
+    addEventListener('scroll', scrolled, { passive: true });
+    return {
+      tall: function () { return tall; }, top: function () { return tall ? top : 0; }, height: function () { return tall ? h : innerHeight; },
+      on: function (f) { subs.push(f); }, update: update, frame: function () { return fe; }, host: function () { return pw; },
+      lockParent: function (on) { if (!pw) return; try {
+        var list = [pw.document.documentElement]; for (var b = fe && fe.parentElement; b && b !== pw.document.documentElement; b = b.parentElement) { if (/(auto|scroll)/.test(pw.getComputedStyle(b).overflowY) || b.__pdOv != null) list.push(b); }
+        list.forEach(function (d) { if (on) { if (d.__pdOv == null) d.__pdOv = d.style.overflow; d.style.overflow = 'hidden'; } else if (d.__pdOv != null) { d.style.overflow = d.__pdOv || ''; d.__pdOv = null; } });
+      } catch (e) { } }
+    };
+  })();
+  window.samaiView = VIEW;
+
+  /* ---------- the tall frame: what sticks follows the part the learner sees; full screens take that part ---------- */
+  var css = document.createElement('style'); css.id = 'samai-sco-css';
+  css.textContent = [
+    /* no page-to-page navigation: the platform moves between items */
+    '.samai-page-nav{display:none!important}',
+    'a.sco-nolink{cursor:default}',
+    /* the tours\' full screen and its backdrop: the part the learner sees, not the whole tall frame */
+    'html.pd-tall .tour.is-max,html.pd-tall .tour-backdrop{top:var(--pd-vtop)!important;bottom:auto!important;height:var(--pd-vh)!important}',
+    'html.pd-tall .tour.is-max.is-flying{top:auto!important;height:auto!important}',
+    /* what follows the view in the tall frame: moved by the compositor (a glide was tried and measured worse, 2026-10-25) */
+    'html.pd-tall .sco-stick{will-change:translate}',
+    /* inner scrolling (see innerScroll): the page scrolls in one box the size of the frame */
+    '#sco-scroller{display:contents}',
+    /* the page tells the platform its height is the visible box\'s (Athka X sizes the frame from it: --scorm-content-height) */
+    'html.sco-inner,html.sco-inner body{height:var(--sco-own-h,100%)!important;min-height:0!important;overflow:hidden!important}',
+    'html.sco-inner #sco-scroller{display:block;position:fixed;inset:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}'
+  ].join('\n') + (S.headerScrolls ? '\n' + [
+    /* the header stays where it is, as any section (owner, 2026-10-25: «لا افضل تثبيت الهيدر في العلى لانه يأكل من المساحة»):
+       only the lesson index holds at the top */
+    '.bar{position:relative!important;top:auto!important}',
+    '.bar.is-stuck{box-shadow:none!important}',
+    '.toc{top:0!important}',
+    'html{scroll-padding-top:calc(var(--toc) + var(--space-5))!important}'
+  ].join('\n') : '');
+  (document.head || document.documentElement).appendChild(css);
+
+  var stickies = [];
+  function scrollParent(el) {
+    for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      var o = getComputedStyle(p); if (/(auto|scroll|hidden)/.test(o.overflowY + ' ' + o.overflowX)) return p;
+    }
+    return null;
+  }
+  function scanSticky() {
+    stickies = [];
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i], cs = getComputedStyle(el);
+      if (cs.position !== 'sticky' || scrollParent(el)) continue;
+      el.classList.add('sco-stick');
+      stickies.push({ el: el, T: cs.top !== 'auto' ? parseFloat(cs.top) : null, B: cs.bottom !== 'auto' ? parseFloat(cs.bottom) : null });
+    }
+  }
+  function placeSticky() {
+    var tall = VIEW.tall(), vt = VIEW.top(), vh = VIEW.height();
+    stickies.forEach(function (s) {
+      var el = s.el; if (!el.isConnected) return;
+      if (!tall) { if (el.__sh) { el.__sh = 0; el.style.translate = ''; } return; }
+      var cur = el.__sh || 0, r = el.getBoundingClientRect(); if (!r.height && !r.width) return;
+      // its containing box: the nearest one that is drawn (a wrapper with display: contents has no box)
+      var pe = el.parentElement; while (pe && pe !== document.body && getComputedStyle(pe).display === 'contents') pe = pe.parentElement;
+      var nat = r.top - cur, hgt = r.height, p = (pe || el.parentElement).getBoundingClientRect(), sh = 0;
+      if (s.T != null) { sh = Math.max(0, vt + s.T - nat); sh = Math.min(sh, Math.max(0, p.bottom - hgt - nat)); }
+      else if (s.B != null) { sh = Math.min(0, vt + vh - s.B - (nat + hgt)); sh = Math.max(sh, Math.min(0, p.top - nat)); }
+      sh = Math.round(sh);
+      if (sh !== cur) { el.__sh = sh; el.style.translate = sh ? '0 ' + sh + 'px' : ''; }
+    });
+  }
+  /* the lesson index in the tall frame: the section in view, the sections passed, how far the learner has read (the page\'s
+     own tracker reads the window\'s scroll, which never moves there) */
+  function trackToc() {
+    if (!VIEW.tall()) return;
+    var list = document.getElementById('toc-list'), line = document.getElementById('toc-bar'), secs = document.querySelectorAll('#lesson > .section:not(.is-cont)');
+    if (!list || !secs.length) return;
+    var btns = list.querySelectorAll('.toc-btn'), vt = VIEW.top(), vh = VIEW.height(), k = 0;
+    [].forEach.call(secs, function (s, i) { if (s.getBoundingClientRect().top < vt + vh * .35) k = i; });
+    var max = document.documentElement.scrollHeight - vh;
+    if (max > 0 && vt >= max - 2) k = secs.length - 1;
+    [].forEach.call(btns, function (b, i) { b.setAttribute('aria-current', String(i === k)); b.classList.toggle('is-past', i < k); });
+    if (line) line.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, vt / max) : 0) + ')';
+    var bar = document.getElementById('toc'), head = document.querySelector('.bar');
+    if (bar && head) { var stuck = bar.getBoundingClientRect().top <= (S.headerScrolls ? vt : head.getBoundingClientRect().bottom) + 1; bar.classList.toggle('is-stuck', stuck); document.body.classList.toggle('toc-stuck', stuck); }
+  }
+  /* a full screen in the tall frame holds the platform\'s box still; with inner scrolling, it holds the page\'s own box */
+  var maxOn = false;
+  function watchMax() {
+    var anyMax = !!document.querySelector('.tour.is-max'), on = VIEW.tall() && anyMax;
+    if (on !== maxOn) { maxOn = on; VIEW.lockParent(on); }
+    if (inner) inner.sc.style.overflowY = anyMax ? 'hidden' : '';
+  }
+  VIEW.on(function () { placeSticky(); trackToc(); });
+
+  /* ---------- inner scrolling (test on one lesson, owner 2026-10-25): the frame as tall as what the learner sees ----------
+     Following the tall frame from inside it always comes a frame late: the platform scrolls its box at once, the header
+     moves with the page, then is put back — it shakes. Here, inside such a frame, the page instead scrolls in one box of
+     its own, and the frame is held at the height of the platform's visible box: position:sticky and fixed work as on any
+     page, with nothing to put back. The window's scrolling (scrollY, scrollTo, the scroll event) is answered from that
+     box, so the page's own scripts work unchanged. If the platform does not let the frame keep that height, everything
+     goes back to following the tall frame. */
+  var inner = null, mode = 'none';
+  function innerScroll() {
+    var fe = VIEW.frame(), pw = VIEW.host(); if (!fe || !pw) return false;
+    try {
+      var D = pw.document, box = null;
+      for (var b = fe.parentElement; b && b !== D.documentElement; b = b.parentElement) { var cs = pw.getComputedStyle(b); if (cs.overflowY !== 'visible') { box = b; break; } }
+      /* the height the learner can see of the frame: from where the frame stands (with every scrolling box around it at its
+         top) down to the nearest edge that cuts it — the platform's own boxes (on Athka X, its scrolling section; or, once
+         the page fits, its «fill» wrapper, which hides what passes it: 130px of the lesson were cut there, 2026-10-25) */
+      var H = function () {
+        var top = fe.getBoundingClientRect().top, bottom = pw.innerHeight;
+        for (var b2 = fe.parentElement; b2 && b2 !== D.documentElement; b2 = b2.parentElement) {
+          var c2 = pw.getComputedStyle(b2); if (c2.overflowY === 'visible') continue;
+          var q = b2.getBoundingClientRect(); bottom = Math.min(bottom, q.top + b2.clientTop + b2.clientHeight);
+          if (/(auto|scroll)/.test(c2.overflowY)) top += b2.scrollTop;
+        }
+        return Math.max(240, Math.round(bottom - top));
+      };
+      // the platform's page: one rule holds this frame at that height (its own value written in the rule: the platform\'s
+      // page rewrites the frame\'s style attribute, so nothing can be kept there — seen on Athka X, 2026-10-25)
+      var pst = D.getElementById('sco-inner-css'); if (!pst) { pst = D.createElement('style'); pst.id = 'sco-inner-css'; (D.head || D.documentElement).appendChild(pst); }
+      // this page: its body in one box
+      var sc = document.createElement('div'); sc.id = 'sco-scroller';
+      while (document.body.firstChild) sc.appendChild(document.body.firstChild);
+      document.body.appendChild(sc);
+      var rcs = getComputedStyle(document.documentElement); sc.style.scrollPaddingTop = rcs.scrollPaddingTop; sc.style.scrollBehavior = rcs.scrollBehavior;
+      // the window's scrolling, answered from the box
+      var W = window, B = document.body, R = document.documentElement, saved = {};
+      ['scrollTo', 'scroll', 'scrollBy'].forEach(function (m) { saved[m] = W[m]; });
+      ['append', 'appendChild', 'prepend', 'insertBefore'].forEach(function (m) { saved['b' + m] = B[m]; });
+      var fwd = function (m) { return function (a, b2) { if (a && typeof a === 'object') return sc[m](a); return sc[m](+a || 0, +b2 || 0); }; };
+      W.scrollTo = fwd('scrollTo'); W.scroll = fwd('scrollTo'); W.scrollBy = fwd('scrollBy');
+      // (only the window: the document keeps telling its true height — the box\'s — for the platform measures it)
+      // (the window's own properties are kept, to be put back as they were: on the global object they are its own, and
+      // deleting them would leave none)
+      var orig = {}; ['scrollY', 'pageYOffset'].forEach(function (k) { orig[k] = Object.getOwnPropertyDescriptor(W, k) || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(W), k); });
+      var def = function (o, k, get, set) { try { Object.defineProperty(o, k, { get: get, set: set, configurable: true }); } catch (e) { } };
+      def(W, 'scrollY', function () { return sc.scrollTop; }); def(W, 'pageYOffset', function () { return sc.scrollTop; });
+      // what the page adds to its body later goes into the box (it scrolls with the page, as before)
+      B.append = function () { return sc.append.apply(sc, arguments); };
+      B.prepend = function () { return sc.prepend.apply(sc, arguments); };
+      B.appendChild = function (n) { return n === sc ? saved.bappendChild.call(B, n) : sc.appendChild(n); };
+      B.insertBefore = function (n, ref) { return !ref || ref.parentNode === sc ? sc.insertBefore(n, ref || null) : saved.binsertBefore.call(B, n, ref); };
+      // the page's own index reads the document's height, which is now the box's: its reading line and its last section are
+      // kept here, from the scrolling box, just after the page's own tracker has run in the same frame
+      var trq = 0, track = function () {
+        trq = 0; var list = document.getElementById('toc-list'), line = document.getElementById('toc-bar'), secs = document.querySelectorAll('#lesson > .section:not(.is-cont)'); if (!list || !secs.length) return;
+        var max = sc.scrollHeight - sc.clientHeight, k = 0;
+        [].forEach.call(secs, function (s2, i) { if (s2.getBoundingClientRect().top < innerHeight * .35) k = i; });
+        if (max > 0 && sc.scrollTop >= max - 2) k = secs.length - 1;
+        [].forEach.call(list.querySelectorAll('.toc-btn'), function (b3, i) { b3.setAttribute('aria-current', String(i === k)); b3.classList.toggle('is-past', i < k); });
+        if (line) line.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, sc.scrollTop / max) : 0) + ')';
+        // the index held at the top (the page's own test measures it against the header, which may now scroll away)
+        var toc = document.getElementById('toc'), head = document.querySelector('.bar');
+        if (toc && head) { var stuck = toc.getBoundingClientRect().top <= (S.headerScrolls ? 0 : head.getBoundingClientRect().bottom) + 1; toc.classList.toggle('is-stuck', stuck); document.body.classList.toggle('toc-stuck', stuck); }
+      };
+      // (in the same frame as the page's own tracker and just after it — its reading line, from the document's height, now
+      // says 0: written a frame later, the line jumped between 0 and its value, owner 2026-10-25: «يزيد وينقص عشوائي»)
+      var later = function () { if (!trq) trq = requestAnimationFrame(track); };
+      var fire = function () { document.dispatchEvent(new Event('scroll', { bubbles: true })); later(); };
+      sc.addEventListener('scroll', fire, { passive: true });
+      addEventListener('resize', later);
+      // the frame at the height of the visible box: the page says so (its own height), and one rule in the platform's page
+      var curH = 0, setH = function () {
+        var h = H(); if (h === curH) return; curH = h;
+        R.style.setProperty('--sco-own-h', h + 'px');
+        pst.textContent = 'iframe[data-sco-inner]{height:' + h + 'px!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important}';
+      };
+      fe.setAttribute('data-sco-inner', '1'); setH();
+      R.classList.add('sco-inner'); R.setAttribute('data-sco-mode', 'inner');
+      pw.addEventListener('resize', setH);
+      var ro = box && pw.ResizeObserver ? new pw.ResizeObserver(setH) : null; if (ro) ro.observe(box);
+      // the platform changes its own layout without any resize (Athka X turns «auto height» into «fill» once the page fits):
+      // the room is read again every so often
+      var again = setInterval(setH, 500);
+      var undo = function () {
+        try { fe.removeAttribute('data-sco-inner'); pst.textContent = ''; } catch (e) { }
+        pw.removeEventListener('resize', setH); if (ro) ro.disconnect(); clearInterval(again);
+      };
+      addEventListener('pagehide', undo);
+      inner = { sc: sc, undo: undo, leave: function () {
+        // back to following the tall frame: the page as it was (its body unwrapped), the window answering for itself again
+        undo(); R.classList.remove('sco-inner'); R.style.removeProperty('--sco-own-h'); R.setAttribute('data-sco-mode', 'follow');
+        W.scrollTo = saved.scrollTo; W.scroll = saved.scroll; W.scrollBy = saved.scrollBy;
+        ['scrollY', 'pageYOffset'].forEach(function (k) { try { if (orig[k]) Object.defineProperty(W, k, orig[k]); else delete W[k]; } catch (e) { } });
+        ['append', 'appendChild', 'prepend', 'insertBefore'].forEach(function (m) { B[m] = saved['b' + m]; });
+        sc.removeEventListener('scroll', fire);
+        while (sc.firstChild) B.insertBefore(sc.firstChild, sc); B.removeChild(sc);
+        inner = null; mode = 'follow'; window.samaiSco.mode = mode; scanSticky(); VIEW.update();
+      } };
+      // the frame must come to that height and keep it: if the platform will not have it, back to following
+      var bad = 0, n = 0, watch = setInterval(function () {
+        n++; var got = fe.getBoundingClientRect().height;
+        bad = Math.abs(got - curH) > 6 ? bad + 1 : 0;
+        if (bad >= 6 && inner) { clearInterval(watch); inner.leave(); }
+        if (n > 48) clearInterval(watch);
+      }, 250);
+      mode = 'inner'; window.samaiSco.mode = mode;
+      try { sc.scrollTop = 0; } catch (e) { }
+      VIEW.update();
+      return true;
+    } catch (e) { return false; }
+  }
+  /* inner scrolling is tried as soon as the frame shows itself tall (the platform makes it so once the page has loaded) */
+  var tryUntil = Date.now() + 8000;
+  function tryInner() {
+    if (!S.inner || mode !== 'none' || !document.body) return;
+    if (VIEW.tall()) { if (!innerScroll()) { mode = 'follow'; window.samaiSco.mode = mode; document.documentElement.setAttribute('data-sco-mode', 'follow'); } }
+    else if (Date.now() > tryUntil) mode = 'follow';
+  }
+  VIEW.on(tryInner);
+
+  /* ---------- no browser tooltips (from pd-polish.js) ---------- */
+  function noTips(doc) {
+    if (!doc || doc.__pdNoTips || !doc.documentElement) return; doc.__pdNoTips = 1;
+    var name = function (e, t) { if (t && !e.hasAttribute('aria-label') && !e.hasAttribute('aria-labelledby') && !(e.textContent || '').trim()) e.setAttribute('aria-label', t); };
+    var fix = function (e) {
+      if (e.nodeType !== 1) return;
+      if (e.hasAttribute('title')) { name(e, e.getAttribute('title')); e.removeAttribute('title'); }
+      if (e.tagName && e.tagName.toLowerCase() === 'title' && e.parentNode && e.parentNode.namespaceURI === 'http://www.w3.org/2000/svg') {
+        var svg = e.parentNode; if (!svg.hasAttribute('aria-label')) svg.setAttribute('aria-label', (e.textContent || '').trim()); if (!svg.hasAttribute('role')) svg.setAttribute('role', 'img');
+        e.parentNode.removeChild(e);
+      }
+    };
+    var sweep = function (root) { if (root.nodeType !== 1) return; fix(root); [].forEach.call(root.querySelectorAll('[title], svg title'), fix); };
+    sweep(doc.documentElement);
+    try {
+      new MutationObserver(function (ms) {
+        ms.forEach(function (m) { if (m.type === 'attributes') fix(m.target); else [].forEach.call(m.addedNodes, sweep); });
+      }).observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+    } catch (e) { }
+  }
+
+  /* ---------- no page-to-page links: each page is its own item on the platform ---------- */
+  function unlink(root) {
+    [].forEach.call((root || document).querySelectorAll('a[href]'), function (a) {
+      var h = a.getAttribute('href') || '';
+      if (/^(https?:|mailto:|tel:|#|data:|blob:)/i.test(h) || !/\.html?(#|\?|$)/i.test(h)) return;
+      a.removeAttribute('href'); a.classList.add('sco-nolink'); a.setAttribute('aria-disabled', 'true');
+    });
+    [].forEach.call(document.querySelectorAll('.samai-page-nav'), function (n) { n.remove(); });
+  }
+
+  /* ---------- SCORM: the LMS's API (2004 first, then 1.2), in the frame's parents or its opener (from pd-scorm.js) ---------- */
+  var api = null, v = 0, live = false, ended = false;
+  function find(win, nm) { for (var n = 0; win && n < 15; n++) { try { if (win[nm]) return win[nm]; } catch (e) { return null; } if (!win.parent || win.parent === win) break; win = win.parent; } return null; }
+  try {
+    api = find(window, 'API_1484_11') || (window.opener && find(window.opener, 'API_1484_11')); v = api ? 2004 : 0;
+    if (!api) { api = find(window, 'API') || (window.opener && find(window.opener, 'API')); v = api ? 12 : 0; }
+  } catch (e) { api = null; v = 0; }
+  var call = function (m12, m04, a, b) { try { return v === 2004 ? api[m04](a === undefined ? '' : a, b) : api[m12](a === undefined ? '' : a, b); } catch (e) { return ''; } };
+  if (api) { var r0 = call('LMSInitialize', 'Initialize'); live = r0 === true || r0 === 'true'; }
+  function get(k) { return live ? String(call('LMSGetValue', 'GetValue', k) || '') : ''; }
+  function set(k, x) { if (live) call('LMSSetValue', 'SetValue', k, String(x)); }
+  var ct = 0; function commit(now) { if (!live) return; clearTimeout(ct); if (now) call('LMSCommit', 'Commit'); else ct = setTimeout(function () { call('LMSCommit', 'Commit'); }, 400); }
+  var t0 = Date.now();
+  function sessionTime() { var s = Math.round((Date.now() - t0) / 1000), hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return v === 2004 ? 'PT' + hh + 'H' + mm + 'M' + ss + 'S' : ('000' + hh).slice(-4) + ':' + ('0' + mm).slice(-2) + ':' + ('0' + ss).slice(-2); }
+  function finish() { if (!live || ended) return; ended = true; set(v === 2004 ? 'cmi.session_time' : 'cmi.core.session_time', sessionTime()); commit(true); call('LMSFinish', 'Terminate'); }
+  var store = { get: function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set: function (k, x) { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { } } };
+  var pad = function (n) { return ('0' + n).slice(-2); };
+  var KEY = 'samai2:U' + pad(S.u || 0) + ':L' + pad(S.l || 0);
+  window.samaiSco = { api: api, version: v, live: live, get: get, set: set, commit: commit, finish: finish, key: KEY, view: VIEW, mode: mode };
+
+  /* an intro (the course\'s, a unit\'s): complete once opened */
+  if (S.kind === 'unit' || S.kind === 'intro') {
+    if (v === 2004) { set('cmi.completion_status', 'completed'); set('cmi.progress_measure', '1'); set('cmi.exit', 'normal'); }
+    else if (v === 12) set('cmi.core.lesson_status', 'completed');
+    commit(true);
+    store.set(KEY, { done: 1, at: Date.now() });
+  }
+
+  /* a lesson: each section counts once the learner has seen it; all of them = complete */
+  function lessonProgress() {
+    var secs = [].slice.call(document.querySelectorAll('#lesson > .section[id]'));
+    if (!secs.length) return;
+    var rec = store.get(KEY) || { seen: {} }; rec.seen = rec.seen || {};
+    var sd = get('cmi.suspend_data'), from = null; try { from = sd ? JSON.parse(sd) : null; } catch (e) { from = null; }
+    if (from && from.seen) for (var id in from.seen) if (from.seen[id]) rec.seen[id] = 1;
+    if (live && v === 2004 && get('cmi.completion_status') === 'not attempted') { set('cmi.completion_status', 'incomplete'); commit(); }
+    if (live && v === 12 && get('cmi.core.lesson_status') === 'not attempted') { set('cmi.core.lesson_status', 'incomplete'); commit(); }
+    var last = -1;
+    function report() {
+      var A = window.samaiActs, a = A ? A.left() : 0, n = secs.filter(function (s) { return rec.seen[s.id]; }).length; if (n * 1000 + a === last) return; last = n * 1000 + a;
+      rec.at = Date.now(); store.set(KEY, rec);
+      if (!live) return;
+      var ok = n >= secs.length && !a;
+      set('cmi.suspend_data', JSON.stringify({ v: 1, seen: rec.seen, at: rec.at, acts: A ? A.ids() : [] }));
+      if (v === 2004) { set('cmi.progress_measure', Math.min(1, (n / secs.length + (A ? A.frac() : 1)) / 2).toFixed(2)); set('cmi.completion_status', ok ? 'completed' : 'incomplete'); set('cmi.exit', ok ? 'normal' : 'suspend'); }
+      else { set('cmi.core.lesson_status', ok ? 'completed' : 'incomplete'); set('cmi.core.exit', ok ? '' : 'suspend'); }
+      commit(ok);
+    }
+    function look() {
+      var vt = VIEW.top(), vh = VIEW.height();
+      secs.forEach(function (s) {
+        if (rec.seen[s.id]) return;
+        var r = s.getBoundingClientRect(); if (!r.height) return;
+        var seen = Math.min(r.bottom, vt + vh) - Math.max(r.top, vt);
+        if (seen >= Math.min(r.height, vh) * 0.4) rec.seen[s.id] = 1;
+      });
+      report();
+    }
+    VIEW.on(look); addEventListener('scroll', function () { VIEW.update(); }, { passive: true });
+    look(); setInterval(look, 1500);
+  }
+
+  function ready() {
+    noTips(document); unlink();
+    scanSticky(); VIEW.update(); tryInner();
+    setTimeout(function () { scanSticky(); VIEW.update(); tryInner(); }, 2500);
+    setInterval(watchMax, 400);
+    if (S.kind === 'lesson') lessonProgress();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(ready, 0); }); else setTimeout(ready, 0);
+  addEventListener('load', function () { scanSticky(); VIEW.update(); });
+  addEventListener('pagehide', finish);
+  addEventListener('beforeunload', finish);
+})();
+
+</script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
 <title>سماي 2 — الوحدة 3 · الدرس 2: الإنتاجية باستخدام تطبيقات الذكاء الاصطناعي</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii01NSAwIDU5MSA1OTEiPjxsaW5lYXJHcmFkaWVudCBpZD0iczJsIiB4MT0iMCIgeTE9IjEiIHgyPSIwIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOTZDNzREIi8+PHN0b3Agb2Zmc2V0PSIuMzgiIHN0b3AtY29sb3I9IiM0Q0JDOTQiLz48c3RvcCBvZmZzZXQ9Ii44MSIgc3RvcC1jb2xvcj0iIzI2MzU3MCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzI2MzU3MCIvPjwvbGluZWFyR3JhZGllbnQ+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTY4IDY1aDM0MHY0NjVINjh6Ii8+PHBhdGggZmlsbD0idXJsKCNzMmwpIiBkPSJNMTc5IDAgMCAxMDN2NDg4aDQ4MVYwWk03OSAyNTFxLTEtMzkgOS03MiAxMS0zNSAzMi01OSAyMS0yNiA1My00MHQ3My0xNHEzMiAwIDYwIDkgMjggMTEgNTEgMjlhMTM3IDEzNyAwIDAxNDggMTA3IDE1NCAxNTQgMCAwMS0yNSA4NHEtMTEgMTYtMjYgMzAtMTQgMTQtMzEgMjVsLTY3IDQ1YTQwOSA0MDkgMCAwMC00NiA0MGgxOTd2OTRINjl2LTlxMC00MCAxMS02OSAxMi0zMCAzMi01MyAxOS0yMyA0NS00Mmw4NC01OXExNi0xMCAyOS0yMiAxMi0xMiAyMS0yNiA4LTEzIDgtMzEtMS0yOC0xNi00M2E1NSA1NSAwIDAwLTQxLTE2cS0xOCAwLTI4IDgtMTIgNy0xOSAyMS03IDEzLTExIDI5bC0zIDM0djlINzl6Ii8+PC9zdmc+">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="assets/fonts/plex.css">
+<link rel="stylesheet" href="assets/fa/css/all.min.css">
 <style>
 /* ======================================================================
    SAMAI 2 · page template — a small design system
@@ -4285,7 +4671,7 @@ main + .footer{margin-top:0;border-top:0}
 /* a closing state says its own words in the counter (no «الخطوة» before them) */
 .tour.is-by-doing .tour-counter.is-words::before{content:none}
 .tour-counter.is-words b{font-size:14px}
-/* ---- quiz: a question's own quiet hint beside its stem (U2_L3 «أي وكيل تختار؟ · اختر واحدًا لتظهر النتيجة») ---- */
+/* ---- quiz: a question's own quiet hint beside its stem (U2_L3 «أي وكيل تختار؟ · اختر واحداً لتظهر النتيجة») ---- */
 .q-def:has(.q-hint){flex-wrap:wrap;align-items:baseline;column-gap:var(--space-3);row-gap:2px}
 .q-hint{font-size:var(--fs-2);font-weight:500;line-height:1.7;color:var(--muted)}
 /* ---- U2_L2 case quiz: «المهمة» heads the case (step 1) and the question is step 2, as the original numbers them ---- */
@@ -4584,7 +4970,7 @@ main + .footer{margin-top:0;border-top:0}
   .ax-ai>.ax-ai-b>:not(.ax-meta){grid-column:1/-1}
 }
 
-/* ---- U3_L1 · «كيف يتعامل تطبيق الذكاء الاصطناعي مع الأمر الغير واضح؟» ---- */
+/* ---- U3_L1 · «كيف يتعامل تطبيق الذكاء الاصطناعي مع الأمر غير الواضح؟» ---- */
 .gf-chat .gf-body{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);padding:var(--space-4) var(--space-4) var(--space-3)}
 .gf-chat .win-msg.is-me{max-width:88%}
 .gf-chat .win-composer{margin:0 var(--space-3) var(--space-3)}
@@ -5759,6 +6145,25 @@ b,strong{font-weight:700}
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+<style>
+/* ---- (2026-11-08) activity completion: counter in the lesson index + the list of what's left ---- */
+.acts-chip{flex:none;display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-soft);color:var(--text-primary);font:700 13px/1 inherit;cursor:pointer}
+.acts-chip i{color:var(--brand-primary)}
+.acts-chip.is-all{border-color:var(--brand-teal);background:#EAF7F4}.acts-chip.is-all i{color:var(--brand-teal)}
+.toc-btn.acts-open .n{box-shadow:0 0 0 2px #F2B544}
+.toc-btn.acts-ok .n{box-shadow:0 0 0 2px var(--brand-teal)}
+.acts-box{margin-block:32px 8px;padding:20px 24px;border:1px solid var(--line);border-radius:16px;background:var(--surface-soft)}
+.acts-head{display:flex;align-items:center;gap:10px;color:var(--text-primary);font-size:16px}
+.acts-head i{color:var(--brand-primary);font-size:18px}
+.acts-box.is-all{border-color:var(--brand-teal);background:#EAF7F4}.acts-box.is-all .acts-head i{color:var(--brand-teal)}
+.acts-box.is-all .acts-head i::before{content:"\f058"}
+.acts-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.acts-list:empty{display:none}
+.acts-go{display:flex;align-items:center;gap:10px;width:100%;text-align:start;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#FFF;color:var(--text);font:inherit;font-size:14.5px;cursor:pointer}
+.acts-go:hover{border-color:var(--brand-primary)}
+.acts-go .n{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#FDF3E1;color:#A86A00;font-size:12.5px;font-weight:700}
+/* ---- end (2026-11-08) ---- */
+</style>
 </head>
 <body>
 
@@ -5837,7 +6242,7 @@ const CONTENT = {
        "count": "11",
        "unit": "ساعة",
        "unitIsSign": false,
-       "text": "يوفّرها أسبوعيًّا **من تدرّب** على استخدام هذه التطبيقات، مقابل 5 ساعات فقط لمن لم يتدرّب",
+       "text": "يوفّرها أسبوعياً **من تدرّب** على استخدام هذه التطبيقات، مقابل 5 ساعات فقط لمن لم يتدرّب",
        "cite": "**كلية لندن للاقتصاد (LSE)** · أكتوبر 2025"
       },
       {
@@ -5907,7 +6312,7 @@ const CONTENT = {
   "doc": {
    "nav": "إنشاء مستند",
    "title": "إنشاء مستند من كتابة الأمر",
-   "subtitle": "عند طلب إنشاء **مستند**، لا يكفي تحديد المحتوى فقط، بل يجب أن توضّح أيضًا كيف تريد أن يبدو المستند، مثل تنظيم العناوين والتنسيق والعناصر التي يجب أن يتضمّنها كلما حدّدت هذه التفاصيل بوضوح، كان المخرج أقرب لما تحتاجه وجاهزًا للاستخدام",
+   "subtitle": "عند طلب إنشاء **مستند**، لا يكفي تحديد المحتوى فقط، بل يجب أن توضّح أيضاً كيف تريد أن يبدو المستند، مثل تنظيم العناوين والتنسيق والعناصر التي يجب أن يتضمّنها كلما حدّدت هذه التفاصيل بوضوح، كان المخرج أقرب لما تحتاجه وجاهزاً للاستخدام",
    "nodes": [
     {
      "block": "promptTour",
@@ -5973,7 +6378,7 @@ const CONTENT = {
          "كيف يذكر الأشخاص دون أسمائهم؟",
          "ما البيانات التي يجب حذفها قبل الرفع؟"
         ],
-        "answer": "اكتب بلغة عربية فصحى رسمية وموجزة بعناوين واضحة، واعتمد على المسودة وحدها، ولا تضف رقمًا أو نسبة أو حدثًا، واكتب «غير مذكور في المسودة» عند النقص، واذكر الأشخاص بصفاتهم، دون معلومة عن مريض بعينه أو تقييم سريري، واحذف أي اسم مريض أو رقم ملف أو وصف حالة قبل الرفع،"
+        "answer": "اكتب بلغة عربية فصحى رسمية وموجزة بعناوين واضحة، واعتمد على المسودة وحدها، ولا تضف رقماً أو نسبة أو حدثاً، واكتب «غير مذكور في المسودة» عند النقص، واذكر الأشخاص بصفاتهم، دون معلومة عن مريض بعينه أو تقييم سريري، واحذف أي اسم مريض أو رقم ملف أو وصف حالة قبل الرفع،"
        },
        {
         "letter": "E",
@@ -6002,7 +6407,7 @@ const CONTENT = {
         "wait": "لم يُلصق النصّ بعد",
         "title": "ما ملاحظات رئيسة التمريض التي سيُنظّمها؟",
         "probes": [
-         "هل تتضمن المسودة أرقامًا إجمالية وصفات وظيفية فقط؟",
+         "هل تتضمن المسودة أرقاماً إجمالية وصفات وظيفية فقط؟",
          "هل أرفقت ملاحظات الكوادر والتجهيزات والدعم؟"
         ],
         "answer": "والنصّ هو:\nمسودة التقرير الشهري لقسم الباطنة\nالفترة: سبتمبر 2026\nتاريخ التقرير: 30 سبتمبر 2026\nإعداد: رئيسة تمريض قسم الباطنة\nتأخر وصول مستلزمات التوثيق في بداية بعض المناوبات\nملاك القسم 24 من الكوادر التمريضية، والمتاح 22، والشاغر 2\nيوجد 6 أجهزة لقياس العلامات الحيوية، منها 5 جاهزة وجهاز واحد لدى الصيانة\nاستكمال تدريب التوثيق لأربعة من الكوادر — الأثر: توحيد استكمال نماذج القسم\nمتابعة التدريب: منسقة التدريب التمريضي — الموعد المقترح: 15 أكتوبر 2026\nوردت 3 طلبات لاستكمال مستلزمات التوثيق ولم تُغلق بنهاية الشهر\nعُقدت جلستان لتهيئة المستجدين\nمتابعة إعادة جهاز قياس العلامات الحيوية من الصيانة — المسؤول: منسق الهندسة الطبية\nالأثر المطلوب من إعادة الجهاز: استعادة جاهزية تجهيزات القسم\nاحتاج نموذج تسليم المناوبة إلى توحيد حقول متابعة التجهيزات\nأكمل 18 من الكوادر تدريب التوثيق، ويحتاج 4 إلى استكماله\nإغلاق طلبات مستلزمات التوثيق الثلاثة — المسؤول: منسق الإمداد — الموعد المقترح: 10 أكتوبر 2026\nالأثر المطلوب من إغلاق الطلبات: توفير المستلزمات عند بداية المناوبة\nتوحيد حقول متابعة التجهيزات في نموذج تسليم المناوبة — المسؤول: رئيسة تمريض القسم\nالأثر المطلوب من توحيد الحقول: وضوح متابعة التجهيزات بين المناوبات "
@@ -6038,7 +6443,7 @@ const CONTENT = {
   "mins": {
    "nav": "ملخّص المحضر",
    "title": "استخراج المعلومات المهمة من الملف",
-   "subtitle": "بدل قراءة محضر طويل والبحث يدويًا عن أهم ما فيه، يمكنك أن تطلب من تطبيق الذكاء الاصطناعي استخراج المعلومات التي تحتاجها وتنظيمها بالشكل المناسب للمتابعة",
+   "subtitle": "بدل قراءة محضر طويل والبحث يدوياً عن أهم ما فيه، يمكنك أن تطلب من تطبيق الذكاء الاصطناعي استخراج المعلومات التي تحتاجها وتنظيمها بالشكل المناسب للمتابعة",
    "nodes": [
     {
      "block": "promptTour",
@@ -6103,7 +6508,7 @@ const CONTENT = {
          "من يختص بتحليل البلاغات الفردية؟",
          "ما التفاصيل التي يجب ألّا تُنقل إلى الجدول؟"
         ],
-        "answer": "اعتمد على نص المحضر فقط، ولا تستنتج مسؤولًا أو موعدًا غير مذكور، بل اكتب «غير محدّد» وانقل العبارة الدالة، ولا تحدد سببًا جذريًا أو مسؤولية فرد عن أي حادثة، ولا تنقل أي تفصيل يدل على مريض أو موظف،"
+        "answer": "اعتمد على نص المحضر فقط، ولا تستنتج مسؤولاً أو موعداً غير مذكور، بل اكتب «غير محدّد» وانقل العبارة الدالة، ولا تحدد سبباً جذرياً أو مسؤولية فرد عن أي حادثة، ولا تنقل أي تفصيل يدل على مريض أو موظف،"
        },
        {
         "letter": "E",
@@ -6125,7 +6530,7 @@ const CONTENT = {
       "plan": [
        {
         "icon": "file-pdf",
-        "text": "قراءة محضر لجنة سلامة المرضى كاملًا",
+        "text": "قراءة محضر لجنة سلامة المرضى كاملاً",
         "tool": "قارئ PDF"
        },
        {
@@ -6144,7 +6549,7 @@ const CONTENT = {
         "tool": "منشئ الجداول"
        }
       ],
-      "output": "<div class=\"tiny-doc\"><h4>قرارات وإجراءات للتنفيذ والمتابعة في الأقسام</h4><p>محضر لجنة سلامة المرضى — سبتمبر 2026</p></div><table class=\"output-table\"><thead><tr><th>البند</th><th>النوع</th><th>القسم المعني</th><th>المسؤول</th><th>الموعد</th><th>الحالة</th></tr></thead><tbody><tr><td>اعتماد متابعة بلاغات السقوط المجمّعة بحسب القسم</td><td>قرار</td><td>قسم الباطنة</td><td>رئيسة تمريض القسم</td><td>5 أكتوبر 2026</td><td>معتمد</td></tr><tr><td>مراجعة تجميع بلاغات أخطاء الأدوية دون تفاصيل فردية</td><td>مهمّة</td><td>قسم الصيدلة</td><td>منسق سلامة الدواء</td><td>7 أكتوبر 2026</td><td>قيد التنفيذ</td></tr><tr><td>توحيد عرض بلاغات إصابات الضغط المجمّعة في التقرير الدوري</td><td>قرار</td><td>قسم الجراحة</td><td>منسق الجودة بالقسم</td><td>8 أكتوبر 2026</td><td>معتمد</td></tr><tr><td>متابعة اكتمال نموذج تدقيق التعرّف على هوية المريض</td><td>مهمّة</td><td>العيادات الخارجية</td><td>منسقة جودة العيادات</td><td>6 أكتوبر 2026</td><td>قيد التنفيذ</td></tr><tr><td>استكمال قائمة التحقق للوقاية من السقوط — المؤشر: نسبة اكتمال القوائم، وقياس الأثر في 31 أكتوبر 2026</td><td>إجراء تحسيني</td><td>قسم الباطنة</td><td>رئيسة تمريض القسم</td><td>15 أكتوبر 2026</td><td>معتمد</td></tr><tr><td>توحيد نموذج مراجعة أخطاء الأدوية — المؤشر: نسبة اكتمال النماذج، وقياس الأثر في 31 أكتوبر 2026</td><td>إجراء تحسيني</td><td>قسم الصيدلة</td><td>منسق سلامة الدواء</td><td>14 أكتوبر 2026</td><td>قيد التنفيذ</td></tr><tr><td>مراجعة توثيق تدقيق إصابات الضغط — المؤشر: نسبة اكتمال التدقيق — «يُحدّد موعد قياس الأثر بعد مراجعة النموذج»</td><td>إجراء تحسيني</td><td>قسم الجراحة</td><td>منسق الجودة بالقسم</td><td>غير محدّد</td><td>يحتاج تأكيدًا</td></tr><tr><td>تحديث قائمة تدقيق التعرّف على هوية المريض — المؤشر: نسبة اكتمال عناصر التدقيق، وقياس الأثر في 31 أكتوبر 2026</td><td>إجراء تحسيني</td><td>العيادات الخارجية</td><td>منسقة جودة العيادات</td><td>12 أكتوبر 2026</td><td>معتمد</td></tr><tr><td>من يتابع توحيد تجميع بلاغات السقوط؟ — «يُسمّى مسؤول متابعة التجميع في الاجتماع القادم»</td><td>سؤال مفتوح</td><td>قسم الباطنة</td><td>غير محدّد</td><td>غير محدّد</td><td>معلّق</td></tr><tr><td>متى تُعرض نتائج تدقيق التعرّف على هوية المريض؟ — «ترفع منسقة جودة العيادات النتائج بعد استكمال التدقيق»</td><td>سؤال مفتوح</td><td>العيادات الخارجية</td><td>منسقة جودة العيادات</td><td>غير محدّد</td><td>معلّق</td></tr></tbody></table><div class=\"output-note\"><i class=\"fa-solid fa-circle-check\"></i><span>«غير محدّد» يعني أن المحضر لم يذكر المسؤول أو الموعد، والاقتباس يبيّن موضع النقص</span></div><div class=\"tiny-doc\"><h5>ثلاثة إجراءات عاجلة</h5><ol><li>متابعة سجل بلاغات السقوط المجمّعة مع رئيسة تمريض قسم الباطنة</li><li>تأكيد موعد عرض نتائج تدقيق التعرّف على هوية المريض</li><li>استكمال موعد قياس أثر مراجعة توثيق تدقيق إصابات الضغط</li></ol><p>يراجع منسق الجودة السجل، وتحليل البلاغات الفردية وتحديد المسؤوليات من اختصاص اللجنة، ودور التطبيق تنظيم المحضر فقط</p></div>"
+      "output": "<div class=\"tiny-doc\"><h4>قرارات وإجراءات للتنفيذ والمتابعة في الأقسام</h4><p>محضر لجنة سلامة المرضى — سبتمبر 2026</p></div><table class=\"output-table\"><thead><tr><th>البند</th><th>النوع</th><th>القسم المعني</th><th>المسؤول</th><th>الموعد</th><th>الحالة</th></tr></thead><tbody><tr><td>اعتماد متابعة بلاغات السقوط المجمّعة بحسب القسم</td><td>قرار</td><td>قسم الباطنة</td><td>رئيسة تمريض القسم</td><td>5 أكتوبر 2026</td><td>معتمد</td></tr><tr><td>مراجعة تجميع بلاغات أخطاء الأدوية دون تفاصيل فردية</td><td>مهمّة</td><td>قسم الصيدلة</td><td>منسق سلامة الدواء</td><td>7 أكتوبر 2026</td><td>قيد التنفيذ</td></tr><tr><td>توحيد عرض بلاغات إصابات الضغط المجمّعة في التقرير الدوري</td><td>قرار</td><td>قسم الجراحة</td><td>منسق الجودة بالقسم</td><td>8 أكتوبر 2026</td><td>معتمد</td></tr><tr><td>متابعة اكتمال نموذج تدقيق التعرّف على هوية المريض</td><td>مهمّة</td><td>العيادات الخارجية</td><td>منسقة جودة العيادات</td><td>6 أكتوبر 2026</td><td>قيد التنفيذ</td></tr><tr><td>استكمال قائمة التحقق للوقاية من السقوط — المؤشر: نسبة اكتمال القوائم، وقياس الأثر في 31 أكتوبر 2026</td><td>إجراء تحسيني</td><td>قسم الباطنة</td><td>رئيسة تمريض القسم</td><td>15 أكتوبر 2026</td><td>معتمد</td></tr><tr><td>توحيد نموذج مراجعة أخطاء الأدوية — المؤشر: نسبة اكتمال النماذج، وقياس الأثر في 31 أكتوبر 2026</td><td>إجراء تحسيني</td><td>قسم الصيدلة</td><td>منسق سلامة الدواء</td><td>14 أكتوبر 2026</td><td>قيد التنفيذ</td></tr><tr><td>مراجعة توثيق تدقيق إصابات الضغط — المؤشر: نسبة اكتمال التدقيق — «يُحدّد موعد قياس الأثر بعد مراجعة النموذج»</td><td>إجراء تحسيني</td><td>قسم الجراحة</td><td>منسق الجودة بالقسم</td><td>غير محدّد</td><td>يحتاج تأكيداً</td></tr><tr><td>تحديث قائمة تدقيق التعرّف على هوية المريض — المؤشر: نسبة اكتمال عناصر التدقيق، وقياس الأثر في 31 أكتوبر 2026</td><td>إجراء تحسيني</td><td>العيادات الخارجية</td><td>منسقة جودة العيادات</td><td>12 أكتوبر 2026</td><td>معتمد</td></tr><tr><td>من يتابع توحيد تجميع بلاغات السقوط؟ — «يُسمّى مسؤول متابعة التجميع في الاجتماع القادم»</td><td>سؤال مفتوح</td><td>قسم الباطنة</td><td>غير محدّد</td><td>غير محدّد</td><td>معلّق</td></tr><tr><td>متى تُعرض نتائج تدقيق التعرّف على هوية المريض؟ — «ترفع منسقة جودة العيادات النتائج بعد استكمال التدقيق»</td><td>سؤال مفتوح</td><td>العيادات الخارجية</td><td>منسقة جودة العيادات</td><td>غير محدّد</td><td>معلّق</td></tr></tbody></table><div class=\"output-note\"><i class=\"fa-solid fa-circle-check\"></i><span>«غير محدّد» يعني أن المحضر لم يذكر المسؤول أو الموعد، والاقتباس يبيّن موضع النقص</span></div><div class=\"tiny-doc\"><h5>ثلاثة إجراءات عاجلة</h5><ol><li>متابعة سجل بلاغات السقوط المجمّعة مع رئيسة تمريض قسم الباطنة</li><li>تأكيد موعد عرض نتائج تدقيق التعرّف على هوية المريض</li><li>استكمال موعد قياس أثر مراجعة توثيق تدقيق إصابات الضغط</li></ol><p>يراجع منسق الجودة السجل، وتحليل البلاغات الفردية وتحديد المسؤوليات من اختصاص اللجنة، ودور التطبيق تنظيم المحضر فقط</p></div>"
      }
     }
    ]
@@ -6217,7 +6622,7 @@ const CONTENT = {
          "كيف تبيّن أن المقابل المقترح غير معتمد؟",
          "ما الفرق بين «قد يزيد الخطر» و«يسبب»؟"
         ],
-        "answer": "التزم بالمسرد المرفق واكتب المصطلح العربي ثم الأصل الإنجليزي عند أول ورود، واقترح مقابلًا غير معتمد لما غاب عنه، واحفظ الأرقام ودرجات الحرارة والفئات ودرجة اليقين، فلا تحوّل «قد يزيد الخطر» إلى «يسبب»، وانقل العلامات التحذيرية ومتى يُطلب العون الطبي دون حذف أو إضافة، ولا تضف نصيحة علاجية،"
+        "answer": "التزم بالمسرد المرفق واكتب المصطلح العربي ثم الأصل الإنجليزي عند أول ورود، واقترح مقابلاً غير معتمد لما غاب عنه، واحفظ الأرقام ودرجات الحرارة والفئات ودرجة اليقين، فلا تحوّل «قد يزيد الخطر» إلى «يسبب»، وانقل العلامات التحذيرية ومتى يُطلب العون الطبي دون حذف أو إضافة، ولا تضف نصيحة علاجية،"
        },
        {
         "letter": "E",
@@ -6230,10 +6635,10 @@ const CONTENT = {
         "title": "كيف تُسلّم الترجمة قبل استخدامها؟",
         "probes": [
          "ما شكل المقارنة بين الأصل والترجمة؟",
-         "أين يظهر المصطلح الذي يحتاج اعتمادًا؟",
+         "أين يظهر المصطلح الذي يحتاج اعتماداً؟",
          "من يراجع المحتوى قبل استخدامه للجمهور؟"
         ],
-        "answer": "وسلّم جدولًا بعمود للنص الأصلي وآخر للترجمة، ثم قائمة قصيرة بالمواضع التي يراجعها مختص صحي مؤهل قبل أي استخدام موجّه للجمهور"
+        "answer": "وسلّم جدولاً بعمود للنص الأصلي وآخر للترجمة، ثم قائمة قصيرة بالمواضع التي يراجعها مختص صحي مؤهل قبل أي استخدام موجّه للجمهور"
        }
       ],
       "plan": [
@@ -6258,7 +6663,7 @@ const CONTENT = {
         "tool": "فحص الجودة"
        }
       ],
-      "output": "<div class=\"tiny-doc\"><p class=\"meta\">مترجم صحي · المعنى والمصطلح الصحي محفوظان</p></div><div class=\"trans-pair\"><div class=\"trans-box src\"><b>Section 3 · Source excerpt</b><p lang=\"en\" dir=\"ltr\">Figure 1 summarises warning signs of heat illness. Prolonged heat exposure may increase the risk of heat illness among outdoor workers. Dizziness and unusual weakness are warning signs. Confusion or loss of consciousness requires immediate medical help. Heat strain is not the same as heat stress.</p></div><div class=\"trans-box\"><b>موجز داخلي</b><p>يلخّص الشكل 1 العلامات التحذيرية للاعتلال المرتبط بالحرارة (heat illness)، والتعرّض المطوّل للحرارة قد يزيد الخطر لدى العاملين في الأماكن المفتوحة، ومن العلامات التحذيرية الدوار والضعف غير المعتاد، ويستدعي الارتباك أو فقدان الوعي طلب العون الطبي فورًا، والإجهاد الفسيولوجي الناتج عن الحرارة (heat strain) ليس هو الإجهاد الحراري (heat stress)</p></div></div><div class=\"output-note\"><i class=\"fa-solid fa-circle-check\"></i><span>مصطلح heat strain غير وارد في المسرد، والمقابل المقترح «الإجهاد الفسيولوجي الناتج عن الحرارة» غير معتمد، يراجع مختص صحي مؤهل المصطلح والعلامات التحذيرية وطلب العون الطبي وعبارة «قد يزيد الخطر» قبل أي استخدام موجّه للجمهور</span></div>"
+      "output": "<div class=\"tiny-doc\"><p class=\"meta\">مترجم صحي · المعنى والمصطلح الصحي محفوظان</p></div><div class=\"trans-pair\"><div class=\"trans-box src\"><b>Section 3 · Source excerpt</b><p lang=\"en\" dir=\"ltr\">Figure 1 summarises warning signs of heat illness. Prolonged heat exposure may increase the risk of heat illness among outdoor workers. Dizziness and unusual weakness are warning signs. Confusion or loss of consciousness requires immediate medical help. Heat strain is not the same as heat stress.</p></div><div class=\"trans-box\"><b>موجز داخلي</b><p>يلخّص الشكل 1 العلامات التحذيرية للاعتلال المرتبط بالحرارة (heat illness)، والتعرّض المطوّل للحرارة قد يزيد الخطر لدى العاملين في الأماكن المفتوحة، ومن العلامات التحذيرية الدوار والضعف غير المعتاد، ويستدعي الارتباك أو فقدان الوعي طلب العون الطبي فوراً، والإجهاد الفسيولوجي الناتج عن الحرارة (heat strain) ليس هو الإجهاد الحراري (heat stress)</p></div></div><div class=\"output-note\"><i class=\"fa-solid fa-circle-check\"></i><span>مصطلح heat strain غير وارد في المسرد، والمقابل المقترح «الإجهاد الفسيولوجي الناتج عن الحرارة» غير معتمد، يراجع مختص صحي مؤهل المصطلح والعلامات التحذيرية وطلب العون الطبي وعبارة «قد يزيد الخطر» قبل أي استخدام موجّه للجمهور</span></div>"
      }
     }
    ]
@@ -6274,7 +6679,7 @@ const CONTENT = {
       "key": "deck",
       "hint": "تأمّل الأسئلة الإرشادية، وأضف إجابة كل مرحلة إلى الأمر، ثم أرسله وشاهد التنفيذ والنتيجة",
       "icon": "display",
-      "task": "أعدّ عرضًا تنفيذيًّا لنتائج تقرير أداء سلسلة الإمداد الربعي للتجمع الصحي يدعم اللجنة التنفيذية في اتخاذ القرار",
+      "task": "أعدّ عرضاً تنفيذياً لنتائج تقرير أداء سلسلة الإمداد الربعي للتجمع الصحي يدعم اللجنة التنفيذية في اتخاذ القرار",
       "file": "تقرير_أداء_سلسلة_الإمداد_الربع_الثالث.pdf",
       "models": [
        "نموذج متوازن",
@@ -6314,7 +6719,7 @@ const CONTENT = {
          "ما الرسالة التي تقود إلى تقليل الهدر؟",
          "أي شواهد وبدائل وتوصية يجب إبرازها؟"
         ],
-        "answer": "وأعدّ عرضًا تنفيذيًّا لنتائج تقرير أداء سلسلة الإمداد الربعي المرفق للتجمع الصحي يدعم اللجنة التنفيذية في اتخاذ القرار، وحدّد الرسالة الرئيسة والشواهد والبدائل والتوصية والقرار المطلوب،"
+        "answer": "وأعدّ عرضاً تنفيذياً لنتائج تقرير أداء سلسلة الإمداد الربعي المرفق للتجمع الصحي يدعم اللجنة التنفيذية في اتخاذ القرار، وحدّد الرسالة الرئيسة والشواهد والبدائل والتوصية والقرار المطلوب،"
        },
        {
         "letter": "C",
@@ -6348,7 +6753,7 @@ const CONTENT = {
          "ما مكونات كل شريحة؟",
          "كيف يظهر القرار المطلوب من اللجنة؟"
         ],
-        "answer": "وقدّم غلافًا بعنوان «أداء سلسلة الإمداد — الربع الثالث»، ثم خمس شرائح: الوضع الحالي، وما تغيّر، وسبب الهدر كما ورد في التقرير، والخيارات، والقرار المطلوب، ولكل شريحة عنوان استنتاجي وشاهد رقمي مع رقم الصفحة وملاحظة متحدث"
+        "answer": "وقدّم غلافاً بعنوان «أداء سلسلة الإمداد — الربع الثالث»، ثم خمس شرائح: الوضع الحالي، وما تغيّر، وسبب الهدر كما ورد في التقرير، والخيارات، والقرار المطلوب، ولكل شريحة عنوان استنتاجي وشاهد رقمي مع رقم الصفحة وملاحظة متحدث"
        }
       ],
       "plan": [
@@ -6447,7 +6852,7 @@ const CONTENT = {
          "كيف تُضبط الخلفية وعمق المجال؟",
          "ما الذي يجب ألّا يظهر في الصورة؟"
         ],
-        "answer": "استخدم الكحلي والأبيض لهوية «معًا للحماية» وشعارها «احمِ نفسك ومرضاك»، وضوءًا طبيعيًا ناعمًا وعمق مجال ضحلًا مع ممر مموّه برفق، بتكوين هادئ مطمئن، واترك الثلث العلوي خاليًا لإضافة الهوية والرسالة والمواعيد والنقاط بعد المراجعة، دون نصوص أو أحرف أو أرقام أو شعارات أو وجوه معروفة أو إبرة أو حقن قريب أو ادعاءات سريرية،"
+        "answer": "استخدم الكحلي والأبيض لهوية «معاً للحماية» وشعارها «احمِ نفسك ومرضاك»، وضوءاً طبيعياً ناعماً وعمق مجال ضحلاً مع ممر مموّه برفق، بتكوين هادئ مطمئن، واترك الثلث العلوي خالياً لإضافة الهوية والرسالة والمواعيد والنقاط بعد المراجعة، دون نصوص أو أحرف أو أرقام أو شعارات أو وجوه معروفة أو إبرة أو حقن قريب أو ادعاءات سريرية،"
        },
        {
         "letter": "E",
@@ -6461,10 +6866,10 @@ const CONTENT = {
         "probes": [
          "ما مستوى الدقة المطلوب للصورة؟",
          "كيف تتحقق من توازن التكوين وطبيعية التشريح؟",
-         "من يعتمد الرسالة والملصق كاملًا؟",
+         "من يعتمد الرسالة والملصق كاملاً؟",
          "أين يُذكر أن الصورة مولّدة بالذكاء الاصطناعي؟"
         ],
-        "answer": "وسلّم صورة عالية الدقة بتكوين متوازن وتشريح طبيعي، بمقاس 1:1 لقنوات المنسوبين، وكيّف الصورة نفسها إلى A3 للاستراحة و16:9 للبوابة والبريد، وتعتمد لجنة مكافحة العدوى الإعلان كاملًا قبل النشر، ويذكر المنشور أن الصورة «مولّدة بالذكاء الاصطناعي»"
+        "answer": "وسلّم صورة عالية الدقة بتكوين متوازن وتشريح طبيعي، بمقاس 1:1 لقنوات المنسوبين، وكيّف الصورة نفسها إلى A3 للاستراحة و16:9 للبوابة والبريد، وتعتمد لجنة مكافحة العدوى الإعلان كاملاً قبل النشر، ويذكر المنشور أن الصورة «مولّدة بالذكاء الاصطناعي»"
        }
       ],
       "plan": [
@@ -6526,7 +6931,7 @@ const CONTENT = {
         "probes": [
          "من يصمم افتتاحية تدريب صحي واضحة؟",
          "كيف يجمع الدور المشهد والكاميرا والصوت؟",
-         "هل المطلوب توليد افتتاحية أم شرح التدريب كاملًا؟"
+         "هل المطلوب توليد افتتاحية أم شرح التدريب كاملاً؟"
         ],
         "answer": "تصرّف كمخرج فيديو تدريبي متخصص في المشاهد الواقعية لبيئة العمل الصحي"
        },
@@ -6545,7 +6950,7 @@ const CONTENT = {
          "كيف تُعرض الراحتان وظهرا اليدين وما بين الأصابع والإبهامان؟",
          "كيف تتراجع الكاميرا وترتفع دون كشف الوجه أو المريض؟"
         ],
-        "answer": "أنشئ لقطة افتتاحية مدتها 10 ثوانٍ لفيديو داخلي يعدّه فريق مكافحة العدوى عن نظافة الأيدي قبل ملامسة المريض، لتهيئة الموظفين المستجدين والتدريب الدوري للمنسوبين\nمن 0 إلى 4 ثوانٍ، لقطة مقرّبة ليدي ممرض رجل يرتدي زيًا طبيًا أزرق، يأخذ مطهّرًا كحوليًا لليدين من موزّع جداري عند مدخل غرفة مريض، ومن 4 إلى 7 ثوانٍ، يفرك الممرض راحتي يديه وظهريهما وما بين الأصابع والإبهامين بحركات طبيعية وواقعية، ومن 7 إلى 10 ثوانٍ، تتراجع الكاميرا ببطء وترتفع قليلًا بينما يدخل الممرض الغرفة من الخلف متجاوزًا ستارة خصوصية مسدلة، مع إبقاء الثلث العلوي خاليًا لإضافة العنوان لاحقًا في المونتاج"
+        "answer": "أنشئ لقطة افتتاحية مدتها 10 ثوانٍ لفيديو داخلي يعدّه فريق مكافحة العدوى عن نظافة الأيدي قبل ملامسة المريض، لتهيئة الموظفين المستجدين والتدريب الدوري للمنسوبين\nمن 0 إلى 4 ثوانٍ، لقطة مقرّبة ليدي ممرض رجل يرتدي زياً طبياً أزرق، يأخذ مطهّراً كحولياً لليدين من موزّع جداري عند مدخل غرفة مريض، ومن 4 إلى 7 ثوانٍ، يفرك الممرض راحتي يديه وظهريهما وما بين الأصابع والإبهامين بحركات طبيعية وواقعية، ومن 7 إلى 10 ثوانٍ، تتراجع الكاميرا ببطء وترتفع قليلاً بينما يدخل الممرض الغرفة من الخلف متجاوزاً ستارة خصوصية مسدلة، مع إبقاء الثلث العلوي خالياً لإضافة العنوان لاحقاً في المونتاج"
        },
        {
         "letter": "C",
@@ -6561,7 +6966,7 @@ const CONTENT = {
          "كيف تبقى اليدان طبيعيتين والحركة ثابتة؟",
          "ما الأصوات المطلوبة وهل ترافقها موسيقى أو تعليق؟"
         ],
-        "answer": "استخدم تصويرًا فوتوغرافيًا واقعيًا بنسبة 16:9 ودقة 1080 بكسل رأسيًا ومعدل 24 إطارًا بالثانية، وإضاءة مستشفى طبيعية ناعمة وحركة كاميرا ثابتة وسلسة، بلقطة واحدة مستمرة دون قطع أو انتقالات، مع أصوات الموزّع وفرك اليدين وخطوات خافتة وأجواء مستشفى هادئة، دون موسيقى أو تعليق صوتي"
+        "answer": "استخدم تصويراً فوتوغرافياً واقعياً بنسبة 16:9 ودقة 1080 بكسل رأسياً ومعدل 24 إطاراً بالثانية، وإضاءة مستشفى طبيعية ناعمة وحركة كاميرا ثابتة وسلسة، بلقطة واحدة مستمرة دون قطع أو انتقالات، مع أصوات الموزّع وفرك اليدين وخطوات خافتة وأجواء مستشفى هادئة، دون موسيقى أو تعليق صوتي"
        },
        {
         "letter": "E",
@@ -6578,7 +6983,7 @@ const CONTENT = {
          "من يراجع تقنية نظافة الأيدي قبل الاستخدام؟",
          "أين يُضاف الإفصاح عن التوليد بالذكاء الاصطناعي؟"
         ],
-        "answer": "يُمنع ظهور أي وجوه بشرية طوال الفيديو بشكل كامل، سواء من الأمام أو الجانب أو الخلف عبر التفات الرأس أو من خلال الانعكاسات على الزجاج والمرايا والأسطح العاكسة، ويجب إبقاء رأس الممرض ووجهه خارج إطار التصوير في جميع اللقطات، مع التركيز على اليدين والذراعين والجسم من الخلف دون إظهار الرأس، وعدم ظهور أي مرضى أو أشخاص آخرين\nتأكد من الحفاظ على الاتساق البصري والمكاني طوال الفيديو، بما يشمل ثبات مظهر الممرض وملابسه، وموقع موزّع المطهّر والباب والستارة، واستمرارية حركة اليدين والكاميرا بصورة طبيعية ومنطقية، دون اختفاء العناصر أو ظهورها فجأة أو تغيّر أشكالها، مع إظهار يدين طبيعيتين بخمسة أصابع لكل يد ودون تشوهات بصرية\nسلّم فيديو واقعيًا مدته 10 ثوانٍ، دون أي أسماء أو بطاقات تعريفية أو معلومات شخصية أو نصوص مقروءة أو شعارات أو علامات تجارية على الأدوات أو الجدران أو الملابس، ودون أعلام أو رموز وطنية، مع الحفاظ على واقعية بيئة المستشفى ودقة الإجراءات المعروضة، ويراجع فريق مكافحة العدوى تقنية نظافة الأيدي قبل الاستخدام، والمشهد افتتاحية مختصرة لا يبيّن مدة الفرك الكاملة، وتُضاف عبارة «مولّد بالذكاء الاصطناعي» لاحقًا في المونتاج"
+        "answer": "يُمنع ظهور أي وجوه بشرية طوال الفيديو بشكل كامل، سواء من الأمام أو الجانب أو الخلف عبر التفات الرأس أو من خلال الانعكاسات على الزجاج والمرايا والأسطح العاكسة، ويجب إبقاء رأس الممرض ووجهه خارج إطار التصوير في جميع اللقطات، مع التركيز على اليدين والذراعين والجسم من الخلف دون إظهار الرأس، وعدم ظهور أي مرضى أو أشخاص آخرين\nتأكد من الحفاظ على الاتساق البصري والمكاني طوال الفيديو، بما يشمل ثبات مظهر الممرض وملابسه، وموقع موزّع المطهّر والباب والستارة، واستمرارية حركة اليدين والكاميرا بصورة طبيعية ومنطقية، دون اختفاء العناصر أو ظهورها فجأة أو تغيّر أشكالها، مع إظهار يدين طبيعيتين بخمسة أصابع لكل يد ودون تشوهات بصرية\nسلّم فيديو واقعياً مدته 10 ثوانٍ، دون أي أسماء أو بطاقات تعريفية أو معلومات شخصية أو نصوص مقروءة أو شعارات أو علامات تجارية على الأدوات أو الجدران أو الملابس، ودون أعلام أو رموز وطنية، مع الحفاظ على واقعية بيئة المستشفى ودقة الإجراءات المعروضة، ويراجع فريق مكافحة العدوى تقنية نظافة الأيدي قبل الاستخدام، والمشهد افتتاحية مختصرة لا يبيّن مدة الفرك الكاملة، وتُضاف عبارة «مولّد بالذكاء الاصطناعي» لاحقاً في المونتاج"
        }
       ],
       "plan": [
@@ -6631,12 +7036,12 @@ const CONTENT = {
        {
         "icon": "chart-line",
         "name": "إعداد مقطع إرشادي لقاعة الانتظار",
-        "text": "حدّد رسالة إجرائية واحدة مثل حجز المواعيد إلكترونيًا، والمدة والمشاهد، واستخدم شخصيات مرسومة لا وجوه مراجعين"
+        "text": "حدّد رسالة إجرائية واحدة مثل حجز المواعيد إلكترونياً، والمدة والمشاهد، واستخدم شخصيات مرسومة لا وجوه مراجعين"
        },
        {
         "icon": "person-chalkboard",
         "name": "تلخيص بلاغات سلامة المرضى المجمّعة",
-        "text": "استخدم ملخصًا مجمّعًا بلا أسماء، واطلب الأنماط المتكررة بحسب الفئة والقسم دون تحديد مسؤولية أحد"
+        "text": "استخدم ملخصاً مجمّعاً بلا أسماء، واطلب الأنماط المتكررة بحسب الفئة والقسم دون تحديد مسؤولية أحد"
        },
        {
         "icon": "puzzle-piece",
@@ -6671,7 +7076,7 @@ const CONTENT = {
        {
         "icon": "file-powerpoint",
         "name": "متابعة الأصناف القريبة من انتهاء الصلاحية",
-        "text": "ارفع تقرير المخزون المُصدَّر، وحدّد عدد الأيام كقيمة تدريبية، واطلب جدولًا بالإجراء المقترح لكل صنف"
+        "text": "ارفع تقرير المخزون المُصدَّر، وحدّد عدد الأيام كقيمة تدريبية، واطلب جدولاً بالإجراء المقترح لكل صنف"
        },
        {
         "icon": "language",
@@ -6684,7 +7089,7 @@ const CONTENT = {
     {
      "block": "focusNote",
      "data": [
-      "ابدأ بمهمّة تتكرّر عليك، واكتب لها أمرًا واضحًا، ثم احتفظ به وأعد استخدامه، فبهذه الطريقة **ستوفر الوقت والجهد في كل مرة**",
+      "ابدأ بمهمّة تتكرّر عليك، واكتب لها أمراً واضحاً، ثم احتفظ به وأعد استخدامه، فبهذه الطريقة **ستوفر الوقت والجهد في كل مرة**",
       "lightbulb"
      ]
     }
@@ -6693,7 +7098,7 @@ const CONTENT = {
  },
  "conclusion": {
   "title": "خلاصة الدرس",
-  "refnote": "المخرجات المعروضة أمثلة تدريبية، والواجهات محاكاة تعليمية عامة لا تمثّل أداة بعينها وتعرض خطوات الوكيل أفعالًا عالية المستوى لا التفكير الداخلي للنموذج، وقد تختلف القدرات والواجهات وطريقة التنفيذ من تطبيق إلى آخر، لذلك تحتاج المخرجات إلى مراجعة الدقة والملاءمة قبل الاعتماد",
+  "refnote": "المخرجات المعروضة أمثلة تدريبية، والواجهات محاكاة تعليمية عامة لا تمثّل أداة بعينها وتعرض خطوات الوكيل أفعالاً عالية المستوى لا التفكير الداخلي للنموذج، وقد تختلف القدرات والواجهات وطريقة التنفيذ من تطبيق إلى آخر، لذلك تحتاج المخرجات إلى مراجعة الدقة والملاءمة قبل الاعتماد",
   "cards": [
    {
     "icon": "puzzle-piece",
@@ -6711,7 +7116,7 @@ const CONTENT = {
     "text": "تحقّق من دقة المحتوى، والالتزام بالمصدر، واكتمال العناصر، وصحة الصيغة، وخلو المخرجات البصرية من التشوّه قبل استخدامها"
    }
   ],
-  "text": "تعلّمت الآن كيف تصيغ أمرًا واضحًا لإنتاج مخرجات مختلفة لكن ماذا لو كانت المهمة أكبر وتتكوّن من عدة أجزاء؟ في الدرس التالي ستتعرّف على كيفية تقسيم المهمة إلى أجزاء، وتحديد التطبيق المناسب لكل جزء",
+  "text": "تعلّمت الآن كيف تصيغ أمراً واضحاً لإنتاج مخرجات مختلفة لكن ماذا لو كانت المهمة أكبر وتتكوّن من عدة أجزاء؟ في الدرس التالي ستتعرّف على كيفية تقسيم المهمة إلى أجزاء، وتحديد التطبيق المناسب لكل جزء",
   "references": [
    {
     "text": "Get started writing prompts in Microsoft 365 Copilot",
@@ -6759,7 +7164,7 @@ const CONTENT = {
   "aiName": "تطبيق الذكاء الاصطناعي",
   "waiting": "بانتظار إرسال الأمر",
   "composeIdle": "أضف إجابة كل مرحلة إلى الأمر",
-  "tools": "استخدام الأدوات تلقائيًا",
+  "tools": "استخدام الأدوات تلقائياً",
   "sendCue": "اضغط إرسال لبدء التنفيذ",
   "send": "إرسال الأمر",
   "reset": "إعادة تعيين المحاكي",
@@ -6785,7 +7190,7 @@ const CONTENT = {
   "traceDone": "اكتمل التنفيذ ومراجعة المخرج",
   "copy": "نسخ الأمر للتجربة",
   "copied": "تم النسخ",
-  "disclaimer": "هذا محاكي تعليمي عام، يعرض تسلسلًا واقعيًا عالي المستوى لأفعال الوكيل عندما يدعم التطبيق الملفات والأدوات المطلوبة، ولا يعرض التفكير الداخلي للنموذج وقد تختلف القدرات والواجهات وطريقة التنفيذ والنتائج من تطبيق إلى آخر",
+  "disclaimer": "هذا محاكي تعليمي عام، يعرض تسلسلاً واقعياً عالي المستوى لأفعال الوكيل عندما يدعم التطبيق الملفات والأدوات المطلوبة، ولا يعرض التفكير الداخلي للنموذج وقد تختلف القدرات والواجهات وطريقة التنفيذ والنتائج من تطبيق إلى آخر",
   "download": "تحميل الملف",
   "downloaded": "تمّ التحميل"
  }
@@ -6825,10 +7230,10 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
 // Arabic counting: 1 → واحد, 2 → المثنى, 3–10 → الجمع, 11+ → المفرد المنصوب
 const counted = (one, two, few, many) => (n) => n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`;
-const lessonsWord = counted("درس واحد", "درسان", "دروس", "درسًا");
-const goalsWord = counted("هدف واحد", "هدفان", "أهداف", "هدفًا");
-const termsWord = counted("مصطلح واحد", "مصطلحان", "مصطلحات", "مصطلحًا");
-const topicsWord = counted("موضوع واحد", "موضوعان", "موضوعات", "موضوعًا");
+const lessonsWord = counted("درس واحد", "درسان", "دروس", "درساً");
+const goalsWord = counted("هدف واحد", "هدفان", "أهداف", "هدفاً");
+const termsWord = counted("مصطلح واحد", "مصطلحان", "مصطلحات", "مصطلحاً");
+const topicsWord = counted("موضوع واحد", "موضوعان", "موضوعات", "موضوعاً");
 
 /* ---- trail: where this page sits (the same component on every page) ------
    PAGE.trail lists the levels from the top down; the last one is this page.
@@ -7760,7 +8165,7 @@ document.title = `سماي 2 — الوحدة ${L.module} · الدرس ${L.less
 $$('[data-f="title"]').forEach((n) => { n.textContent = L.lessonTitle; if (L.lessonTitleEn) n.append(" ", el("span", { class: "title-en", dir: "ltr", text: L.lessonTitleEn })); });
 $$('[data-f="intro"]').forEach((n) => (n.textContent = L.introduction));
 const asset = (path) => ASSETS[path] || "";
-const referencesWord = counted("مرجع واحد", "مرجعان", "مراجع", "مرجعًا");
+const referencesWord = counted("مرجع واحد", "مرجعان", "مراجع", "مرجعاً");
 
 /* the original's inline marks: **bold** and [a reference](address) — nothing else */
 function rich(s) {
@@ -8587,7 +8992,7 @@ function quiz(questions, title = "اختبر فهمك", hooks = {}) {
   const box = el("div", { class: `quiz lesson-quiz reveal ${hooks.cls || ""}`, "aria-labelledby": `${id}-title` },
     el("div", { class: "q-head" }, el("h3", { class: "q-title", id: `${id}-title` }, icon("list-check"), el("span", { text: title })), el("div", { class: "q-meta" }, step, dots)), body, done);
   let qi = 0, score = 0, marks = [], measuring = false;
-  const qWord = (n) => (n === 1 ? "سؤال واحد" : n === 2 ? "سؤالين" : n <= 10 ? `${n} أسئلة` : `${n} سؤالًا`);
+  const qWord = (n) => (n === 1 ? "سؤال واحد" : n === 2 ? "سؤالين" : n <= 10 ? `${n} أسئلة` : `${n} سؤالاً`);
   // (opt-in) the quiz's content waits behind a start card, as the interactive mock-ups do: the header stays clear (it
   // names the quiz and its questions), the questions are blurred and out of reach until «ابدأ الاختبار»
   if (hooks.gate) {
@@ -8608,7 +9013,7 @@ function quiz(questions, title = "اختبر فهمك", hooks = {}) {
     // a question may open with its own situation (a scene and a brief) and its own instruction
     label.textContent = q.label || hooks.label || "اختر الإجابة الصحيحة"; label.hidden = !q.label && hooks.label === false; label.style.visibility = !q.label && !hooks.label && /(^|[\s،])(اختر|اختاري|حدّد|حدد)\s/.test(q.text) ? "hidden" : ""; opts.setAttribute("aria-labelledby", label.hidden || label.style.visibility === "hidden" ? `${id}-stem` : `${id}-label`); tried = false; if (back) { back.disabled = i === 0; } lead.replaceChildren(...(q.lead ? [q.lead()] : [])); lead.hidden = !q.lead;
     $$("i", dots).forEach((d, k) => { d.classList.toggle("now", k === i); if (k >= i) d.classList.remove("ok", "no"); });
-    // (opt-in) a question may carry its own quiet hint beside its stem, as the original's «أي وكيل تختار؟ · اختر واحدًا…»
+    // (opt-in) a question may carry its own quiet hint beside its stem, as the original's «أي وكيل تختار؟ · اختر واحداً…»
     stem.replaceChildren(q.text, ...(q.hint ? [el("span", { class: "q-hint", text: q.hint })] : []));
     feed.className = "q-feed idle"; feed.replaceChildren(el("span", { text: q.idle || "" }));
     next.replaceChildren(el("span", { text: i === N - 1 ? hooks.finish || "إظهار النتيجة" : hooks.next || "التالي" }), icon("arrow-left")); next.disabled = true;
@@ -9045,7 +9450,7 @@ Object.assign(BLOCKS_MORE, {
     // the model the question goes to is the composer's model chip (as in every window of the application)
     const setTop = (m) => top.replaceChildren(el("span", { text: m ? `${d.modelWord} ${m.n}` : d.pickLabel }), icon("chevron-down"));
     // the question waits in the field (something to send: the send is navy) until a model sends it; then the field is empty
-    const setField = (sent) => { field.replaceChildren(sent ? el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." }) : el("span", { class: "win-text", text: d.question })); sendIc.classList.toggle("is-ready", !sent); };
+    const setField = (sent) => { field.replaceChildren(sent ? el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." }) : el("span", { class: "win-text", text: d.question })); sendIc.classList.toggle("is-ready", !sent); };
     setTop(null); setField(false);
     const question = () => el("div", { class: "rmsg user" }, el("div", { class: "rtext" }, el("p", { text: d.question })), el("span", { class: "ravatar" }, icon("user")));
     // the head of the reply: writing / thinking (with its steps as they finish), then the time it took
@@ -9433,7 +9838,7 @@ Object.assign(BLOCKS_MORE, {
         el("span", { class: "win-agents", "aria-hidden": "true" }, el("span", { class: "win-agent is-on", text: "محادثة" }), el("span", { class: "win-agent", text: "عمل" })), el("span", { class: "ax-ctx", text: d.chat })),
       el("div", { class: "gf-body" },
         el("div", { class: "win-msg is-me" }, el("span", { class: "win-msg-files" }, el("span", { class: "win-file" }, icon("paperclip"), el("span", { text: d.file }))), el("p", { text: d.prompt }))),
-      el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane")))));
+      el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane")))));
     // both wordings of the counter share one cell (only one is seen), so nothing moves when it changes
     const labels = d.labels.map((t, k) => el("span", { class: k ? "" : "is-on", text: t })), label = el("span", { class: "gf-count-l" }, labels);
     const count = el("div", { class: "gf-count" }, el("b", { text: d.count }), label);
@@ -10197,7 +10602,7 @@ Object.assign(BLOCKS_MORE, {
     const menu = el("div", { class: "win-menu", "data-tour-include": "" }, el("small", { class: "win-menu-title", text: modelLabel }),
       d.models.map((m, i) => el("span", { class: i ? "win-item" : "win-item is-on" }, el("span", { text: m }), i ? null : icon("check"))));
     const modelChip = el("span", { class: "win-ctl win-pick pt-model", "data-part": "model" }, el("span", { class: "pt-mlabel", text: modelLabel }), el("b", { text: d.models[0] }), icon("chevron-down"), menu);
-    const input = el("div", { class: "win-field pt-field", "data-part": "input" }, inFile, promptText, el("span", { class: "win-placeholder pt-ph", text: "اكتب الأمر هنا..." }));
+    const input = el("div", { class: "win-field pt-field", "data-part": "input" }, inFile, promptText, el("span", { class: "win-placeholder pt-ph", text: "اكتب الأمر هنا.." }));
     const send = el("span", { class: "win-send", "data-part": "send", title: W.send }, icon("paper-plane"));
     const modes = W.modes.map((m, i) => el("span", { class: `win-agent${i ? "" : " is-on"}`, text: m }));
     const win = el("div", { class: "win ps-win pt-win", "data-part": "app" },
@@ -10322,7 +10727,7 @@ Object.assign(BLOCKS_MORE, {
       ...(d.file ? [{ target: "attach", label: "إرفاق الملف", text: FILES.length > 1 ? "يُرفق الملفان مع الأمر، وهما ما سيعمل عليه التطبيق" : `يُرفق ${d.file} مع الأمر، وهو الملف الذي سيعمل عليه التطبيق` }] : []),
       // each part: its question is read in the lesson's pane, its «أضف …» is pressed there; the bar confirms the addition
       ...ST.map((st) => ({ target: "apply", label: st.name, text: `${W.applied}، ويظهر بلونه في حقل الأمر` })),
-      { target: "model", label: modelLabel, text: `يُختار ${modelLabel} الذي ينفّذ الأمر (${d.models.join("، ")})، ويستخدم التطبيق الأدوات تلقائيًا` },
+      { target: "model", label: modelLabel, text: `يُختار ${modelLabel} الذي ينفّذ الأمر (${d.models.join("، ")})، ويستخدم التطبيق الأدوات تلقائياً` },
       { target: "send", label: W.send, text: d.plan.map((p) => p.text).join("، ثم ") },
       { target: "out", label: "النتيجة", text: W.traceDone },
       { target: "out", label: SCROLL.label, text: SCROLL.text },
@@ -11298,7 +11703,7 @@ Object.assign(BLOCKS_MORE, {
     const checks = d.pieces.filter((p) => p.check);
     holdTallest(panel, checks.map((p) => () => show(p.check, p.t)), () => panel.classList.remove("is-filled", "is-valid"));
     // the application as everywhere: its title bar, the request (a navy bubble), the reply after the app's mark with its
-    // meaningful chip («مُولّد آليًا») — no speaker names — and the composer at the bottom
+    // meaningful chip («مُولّد آلياً») — no speaker names — and the composer at the bottom
     const win = el("div", { class: "win ic-win" },
       el("div", { class: "win-top" }, el("span", { class: "win-dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")), el("b", { class: "win-name", text: d.app }), el("span", { class: "win-agents", "aria-hidden": "true" }, el("span", { class: "win-agent is-on", text: "محادثة" }), el("span", { class: "win-agent", text: "عمل" }))),
       el("div", { class: "ic-body" },
@@ -11306,7 +11711,7 @@ Object.assign(BLOCKS_MORE, {
         el("div", { class: "win-msg is-me ic-ubub" }, el("p", { text: d.user.text })),
         el("div", { class: "ic-turn is-ai ax-ai" }, el("span", { class: "win-bot-ic", "aria-hidden": "true" }, icon("wand-magic-sparkles")),
           el("div", { class: "ax-ai-b" }, el("em", { class: "ax-meta", text: d.ai.meta }), answer)),
-        el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane"))))));
+        el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane"))))));
     return el("div", { class: "ic reveal" },
       el("p", { class: "x-hint" }, icon("hand-pointer"), el("span", { text: d.hint }), el("span", { class: "pe-count" }, el("span", { text: d.countLabel }), " ", count)),
       el("div", { class: "ic-wrap" }, win, panel), done);
@@ -11957,7 +12362,7 @@ function scrollStage(box, ctl) {
   function fit() {
     const sec = host(); if (!sec) return;
     sec.classList.remove("is-stage"); sec.style.removeProperty("--stage-h");
-    const room = innerHeight - top0();
+    const room = (window.parent !== window ? 0 : innerHeight) - top0();
     // the section as it is (+ the stage padding, 12px top and bottom) must fit in the screen under the index
     // a stepper whose height changes from step to step (ctl.paint) is measured at its tallest
     // (without the section's own room and edge line: as a stage it has only the stage padding)
@@ -12394,6 +12799,127 @@ var IN_FILES={'مسودة_التقرير_الشهري_قسم_الباطنة.txt'
   addEventListener("resize", function () { if (innerWidth !== lastW) { lastW = innerWidth; soon(200); } }, { passive: true });
   document.addEventListener("click", function () { soon(260); }, true);
   soon(400);
+})();
+</script>
+<script>
+/* ===== SAMAI 2 — every activity and «اختبر فهمك» must be done before the lesson counts as complete (2026-11-08) =====
+   Free navigation. Each interactive block under #lesson > .section is one activity; it is done when:
+     quiz  → every .quiz in it reached its result (any answers),
+     tour  → every .tour fired "tourcomplete", prompt window → every .ps-win got is-done,
+     else  → every tab / toggle / focusable item visible at start was opened, one pick in each choice group,
+             or (no such items) one press on any control.
+   State: localStorage + SCORM suspend_data (read back by the SCO script's report(), which withholds "completed").
+   ponytail: generic DOM heuristics, not per-block hooks; add a hook in the engine if a new block type can't be finished. */
+(function () {
+  'use strict';
+  var S = window.__SAMAI_SCO || {};
+  if (S.kind !== 'lesson' || window.samaiActs) return;
+  var KEY = 'samai2:acts:' + (S.id || location.pathname);
+  var SKIP = '.refs,.x-hint,.turn-all-bar,.note-box,.next-note,.section-head,.sub-head,.ac-board,.usim-still,.kx-treat,.fb-wf,.cap.cf,.acts-box';
+  var CTRL = 'button,[role=tab],[tabindex="0"],input,textarea,select,[draggable=true]';
+  var ITEM = '[role=tab],[aria-pressed]:not([role=group] [aria-pressed]),.fc-card,[tabindex="0"]:not(button):not(input):not(textarea):not([role=tabpanel]):not([role=region]):not([role=group]):not([role=dialog]):not([role=status])';
+  var acts = [], done = {}, built = false;
+  try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
+  try { var sd = window.samaiSco && samaiSco.live && JSON.parse(samaiSco.get('cmi.suspend_data') || 'null'); (sd && sd.acts || []).forEach(function (k) { done[k] = 1; }); } catch (e) { }
+  var vis = function (e) { return !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length); };
+
+  function build() {
+    [].forEach.call(document.querySelectorAll('#lesson > .section[id]'), function (sec, si) {
+      var j = 0;
+      [].forEach.call(sec.children, function (b) {
+        if (b.matches(SKIP) || !b.querySelector(CTRL)) return;
+        var a = { el: b, key: sec.id + ':' + (j++), sec: sec, si: si, quiz: [].slice.call(b.querySelectorAll('.quiz')), tours: [].slice.call(b.querySelectorAll('.tour')), wins: [].slice.call(b.querySelectorAll('.ps-win')), got: new Set(), groups: new Set() };
+        if (b.matches('.quiz')) a.quiz.push(b);
+        a.flagged = a.quiz.length || a.tours.length || a.wins.length;
+        a.items = a.flagged ? [] : [].filter.call(b.querySelectorAll(ITEM), vis);
+        a.need = a.flagged ? 0 : a.items.length + [].filter.call(b.querySelectorAll('[role=group]'), function (g) { return vis(g) && g.querySelector('button:not([disabled]),[aria-pressed]:not([disabled])') && !g.querySelector(ITEM); }).length;
+        a.live = function () { return [].some.call(b.querySelectorAll(CTRL), function (c) { return vis(c) && !c.disabled; }); };
+        a.passive = !a.flagged && !a.live();
+        a.items.forEach(function (it) { if (it.getAttribute('aria-selected') === 'true') a.got.add(it); });
+        a.flags = new Set();
+        acts.push(a);
+      });
+    });
+  }
+  function isDone(a) {
+    if (done[a.key]) return true;
+    var ok;
+    if (a.flagged) ok = a.quiz.concat(a.tours, a.wins).every(function (x) { return a.flags.has(x); });
+    else if (a.passive && !a.live()) ok = true; // ponytail: plays by itself, nothing to press
+    else ok = a.need ? a.got.size + a.groups.size >= a.need : a.flags.size > 0;
+    if (ok) { done[a.key] = 1; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) { } }
+    return ok;
+  }
+  function owner(t) { for (var i = 0; i < acts.length; i++) if (acts[i].el.contains(t)) return acts[i]; return null; }
+
+  function press(e) {
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    var a = owner(e.target); if (!a || a.flagged) return;
+    var it = a.items.filter(function (x) { return x.contains(e.target); })[0];
+    if (it) a.got.add(it);
+    var g = e.target.closest('[role=group]'); if (g && a.el.contains(g) && !g.querySelector(ITEM)) a.groups.add(g);
+    if (e.target.closest(CTRL)) a.flags.add(1);
+    paint();
+  }
+  addEventListener('click', press, true); addEventListener('keydown', press, true);
+  addEventListener('dragend', press, true); addEventListener('drop', press, true); addEventListener('change', press, true);
+  document.addEventListener('tourcomplete', function (e) { var a = owner(e.target); if (a) { a.flags.add(e.target); paint(); } }, true);
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) {
+      var t = m.target; if (!t.classList || !(t.classList.contains('is-done') || t.classList.contains('is-fin')) || !t.matches('.quiz,.ps-win')) return;
+      var a = owner(t); if (a) a.flags.add(t);
+    });
+    paint();
+  }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
+
+  /* the list at the end of the lesson + a counter in the lesson index; only words already on the page */
+  var box, chip, list, count;
+  function ui() {
+    var lesson = document.getElementById('lesson'); if (!lesson) return;
+    box = document.createElement('div'); box.className = 'container acts-box'; box.id = 'acts-box';
+    box.innerHTML = '<div class="acts-head"><i class="fa-solid fa-list-check" aria-hidden="true"></i><b class="acts-count" dir="ltr"></b></div><ol class="acts-list"></ol>';
+    lesson.appendChild(box); list = box.querySelector('.acts-list'); count = box.querySelector('.acts-count');
+    var inner = document.querySelector('#toc .toc-inner');
+    if (inner) {
+      chip = document.createElement('button'); chip.type = 'button'; chip.className = 'acts-chip';
+      chip.addEventListener('click', function () { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      inner.appendChild(chip);
+    }
+  }
+  var lastSig = '';
+  function paint() {
+    if (!box) return;
+    var left = acts.filter(function (a) { return !isDone(a); }), n = acts.length - left.length;
+    var sig = left.map(function (a) { return a.key; }).join('|'); if (sig === lastSig && count.textContent) return; lastSig = sig;
+    var all = !left.length;
+    count.textContent = all ? '' : n + ' / ' + acts.length;
+    if (all) count.innerHTML = '<span dir="rtl">مكتمل</span>';
+    box.classList.toggle('is-all', all);
+    if (chip) { chip.innerHTML = '<i class="fa-solid ' + (all ? 'fa-circle-check' : 'fa-list-check') + '" aria-hidden="true"></i><span dir="ltr">' + n + ' / ' + acts.length + '</span>'; chip.classList.toggle('is-all', all); }
+    list.replaceChildren.apply(list, left.map(function (a) {
+      var h = a.sec.querySelector('h2'), t = a.el.querySelector('.q-title,h3');
+      var li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'acts-go';
+      b.innerHTML = '<span class="n" aria-hidden="true">' + (a.si + 1) + '</span>';
+      var s = document.createElement('span'); s.textContent = (h ? h.textContent.trim() : '') + (t && t.textContent.trim() ? ' · ' + t.textContent.trim() : (a.quiz.length ? ' · اختبر فهمك' : ''));
+      b.appendChild(s);
+      b.addEventListener('click', function () { a.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      li.appendChild(b); return li;
+    }));
+    var btns = document.querySelectorAll('#toc-list .toc-btn');
+    [].forEach.call(btns, function (tb, i) {
+      var mine = acts.filter(function (a) { return a.si === i; });
+      tb.classList.toggle('acts-ok', mine.length > 0 && mine.every(isDone));
+      tb.classList.toggle('acts-open', mine.some(function (a) { return !isDone(a); }));
+    });
+  }
+  window.samaiActs = {
+    left: function () { if (!built) return 1; return acts.filter(function (a) { return !isDone(a); }).length; },
+    frac: function () { return acts.length ? 1 - this.left() / acts.length : 1; },
+    ids: function () { return Object.keys(done); },
+    list: function () { return acts.map(function (a) { return { key: a.key, done: isDone(a), cls: a.el.className, need: a.need, got: a.got.size + a.groups.size, flagged: !!a.flagged }; }); }
+  };
+  function start() { build(); built = true; ui(); paint(); setInterval(paint, 1500); }
+  if (document.readyState === 'complete') setTimeout(start, 800); else addEventListener('load', function () { setTimeout(start, 800); });
 })();
 </script>
 </body>

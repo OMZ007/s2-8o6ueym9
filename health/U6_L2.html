@@ -43,14 +43,400 @@ HARD RULES
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>window.__SAMAI_SCO={"id":"U06_L02","u":6,"l":2,"kind":"lesson","headerScrolls":true,"inner":true};</script>
+<script id="samai-scorm">
+/* ===== SAMAI 2 — one page of the course as a SCORM 2004 SCO (owner, 2026-10-22: «ابدأ بتحويل الدورة الى سكورم… خذ التجربة
+   التي هناك والمشاكل وحلولها وطبقها هنا»). The experience of the PDPL course on Athka X (وثائق/دليل-سكورم-ومنصة-أذكى-X.md):
+   · the platform shows the content in an iframe as tall as the content, scrolled by a box of its own: VIEW knows the part of the
+     page the learner sees (html.pd-tall, --pd-vtop, --pd-vh, --pd-vgap) — PDPL §4.2/4.3;
+   · a page opens at its top (hostTop) — PDPL §4.1;
+   · the sticky header with its reading line and the lesson index follow the part the learner sees (sticky cannot work in a
+     frame that never scrolls), the index marks the section in view and the line how far the learner has read — PDPL §4.2;
+   · the tours' full screen takes the part the learner sees and holds the platform's box still — PDPL §4.2 (pmax);
+   · no browser tooltips (noTips) — PDPL §4.5;
+   · no page-to-page navigation: the platform moves between items (the bottom «السابق / التالي» goes, links to other pages
+     stop being links);
+   · progress under stable keys (never location.pathname, which changes each launch): samai2:U<nn>:L<mm> — PDPL §4.12;
+   · a lesson reports its progress (the sections seen, cmi.progress_measure), its completion once every section was seen, and
+     keeps them in cmi.suspend_data, merged with the browser's copy; a unit's intro and the course's intro: complete once seen.
+   window.__SAMAI_SCO = { id: 'U01_L01', u: 1, l: 1, kind: 'lesson' | 'unit' | 'intro' } is written by scorm-pack.js. */
+(function () {
+  'use strict';
+  if (window.__samaiSco) return; window.__samaiSco = 1;
+  var S = window.__SAMAI_SCO || {};
+  var reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* ---------- VIEW: the part of the document the learner sees inside a tall LMS frame (from pd-polish.js) ---------- */
+  var VIEW = (function () {
+    var root = document.documentElement, fe = null, pw = null, tall = false, top = 0, h = innerHeight, subs = [];
+    try { if (window.parent !== window && window.frameElement) { fe = window.frameElement; pw = window.parent; void pw.innerHeight; } } catch (e) { fe = null; pw = null; }
+    function measure() {
+      tall = false; top = 0; h = innerHeight;
+      if (fe && pw) { try {
+        var r = fe.getBoundingClientRect(), T = 0, B = pw.innerHeight;
+        for (var b = fe.parentElement; b && b !== pw.document.documentElement; b = b.parentElement) {
+          var cs = pw.getComputedStyle(b); if (cs.overflowY === 'visible') continue;
+          var q = b.getBoundingClientRect(), bt = q.top + (parseFloat(cs.borderTopWidth) || 0); T = Math.max(T, bt); B = Math.min(B, bt + b.clientHeight);
+        }
+        if (B > T && innerHeight > B - T + 40) { tall = true; top = Math.max(0, T - r.top); h = Math.max(0, Math.min(innerHeight, B - r.top) - top); }
+      } catch (e) { } }
+      root.classList.toggle('pd-tall', tall);
+      root.style.setProperty('--pd-vtop', top + 'px'); root.style.setProperty('--pd-vh', h + 'px'); root.style.setProperty('--pd-vgap', Math.max(0, innerHeight - top - h) + 'px');
+    }
+    var raf = 0, late = 0, run = function () { measure(); subs.forEach(function (f) { try { f(); } catch (e) { } }); };
+    function update() { cancelAnimationFrame(raf); raf = requestAnimationFrame(run); clearTimeout(late); late = setTimeout(run, 180); }
+    /* while the platform scrolls (owner, 2026-10-23: the header and the index shook up and down on Athka X): at once, in the
+       scroll event itself — a frame later is a visible jump back — and once more only when the scrolling has stopped */
+    function scrolled() { cancelAnimationFrame(raf); run(); clearTimeout(late); late = setTimeout(run, 160); }
+    measure(); addEventListener('resize', update);
+    /* a page opens at its top: the platform keeps its own box where the last item left it */
+    (function () {
+      try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { }
+      var moved = false, t0 = Date.now(), mark = function () { moved = true; };
+      var toTop = function () {
+        if (moved || Date.now() - t0 > 4000) return;
+        try { if (location.hash && location.hash.length > 1 && document.getElementById(location.hash.slice(1))) return; } catch (e) { }
+        window.scrollTo(0, 0);
+        if (!fe || !pw) { try { if (window.parent !== window) window.parent.postMessage({ type: 'pd:scroll-top' }, '*'); } catch (e) { } return; }
+        try {
+          var D = pw.document, b = fe.parentElement;
+          for (; b && b !== D.body && b !== D.documentElement; b = b.parentElement) { var cs = pw.getComputedStyle(b); if (/(auto|scroll)/.test(cs.overflowY) && b.scrollHeight > b.clientHeight + 2) b.scrollTop = 0; }
+          pw.scrollTo(0, 0);
+        } catch (e) { }
+      };
+      toTop();
+      [120, 400, 900, 1600].forEach(function (ms) { setTimeout(toTop, ms); });
+      addEventListener('load', function () { toTop(); setTimeout(toTop, 300); });
+      ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (t) { addEventListener(t, mark, { passive: true }); if (pw) try { pw.addEventListener(t, mark, { passive: true }); } catch (e) { } });
+    })();
+    if (pw) { try { pw.addEventListener('scroll', scrolled, { passive: true }); pw.document.addEventListener('scroll', scrolled, { passive: true, capture: true }); pw.addEventListener('resize', update); } catch (e) { } }
+    addEventListener('scroll', scrolled, { passive: true });
+    return {
+      tall: function () { return tall; }, top: function () { return tall ? top : 0; }, height: function () { return tall ? h : innerHeight; },
+      on: function (f) { subs.push(f); }, update: update, frame: function () { return fe; }, host: function () { return pw; },
+      lockParent: function (on) { if (!pw) return; try {
+        var list = [pw.document.documentElement]; for (var b = fe && fe.parentElement; b && b !== pw.document.documentElement; b = b.parentElement) { if (/(auto|scroll)/.test(pw.getComputedStyle(b).overflowY) || b.__pdOv != null) list.push(b); }
+        list.forEach(function (d) { if (on) { if (d.__pdOv == null) d.__pdOv = d.style.overflow; d.style.overflow = 'hidden'; } else if (d.__pdOv != null) { d.style.overflow = d.__pdOv || ''; d.__pdOv = null; } });
+      } catch (e) { } }
+    };
+  })();
+  window.samaiView = VIEW;
+
+  /* ---------- the tall frame: what sticks follows the part the learner sees; full screens take that part ---------- */
+  var css = document.createElement('style'); css.id = 'samai-sco-css';
+  css.textContent = [
+    /* no page-to-page navigation: the platform moves between items */
+    '.samai-page-nav{display:none!important}',
+    'a.sco-nolink{cursor:default}',
+    /* the tours\' full screen and its backdrop: the part the learner sees, not the whole tall frame */
+    'html.pd-tall .tour.is-max,html.pd-tall .tour-backdrop{top:var(--pd-vtop)!important;bottom:auto!important;height:var(--pd-vh)!important}',
+    'html.pd-tall .tour.is-max.is-flying{top:auto!important;height:auto!important}',
+    /* what follows the view in the tall frame: moved by the compositor (a glide was tried and measured worse, 2026-10-25) */
+    'html.pd-tall .sco-stick{will-change:translate}',
+    /* inner scrolling (see innerScroll): the page scrolls in one box the size of the frame */
+    '#sco-scroller{display:contents}',
+    /* the page tells the platform its height is the visible box\'s (Athka X sizes the frame from it: --scorm-content-height) */
+    'html.sco-inner,html.sco-inner body{height:var(--sco-own-h,100%)!important;min-height:0!important;overflow:hidden!important}',
+    'html.sco-inner #sco-scroller{display:block;position:fixed;inset:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}'
+  ].join('\n') + (S.headerScrolls ? '\n' + [
+    /* the header stays where it is, as any section (owner, 2026-10-25: «لا افضل تثبيت الهيدر في العلى لانه يأكل من المساحة»):
+       only the lesson index holds at the top */
+    '.bar{position:relative!important;top:auto!important}',
+    '.bar.is-stuck{box-shadow:none!important}',
+    '.toc{top:0!important}',
+    'html{scroll-padding-top:calc(var(--toc) + var(--space-5))!important}'
+  ].join('\n') : '');
+  (document.head || document.documentElement).appendChild(css);
+
+  var stickies = [];
+  function scrollParent(el) {
+    for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      var o = getComputedStyle(p); if (/(auto|scroll|hidden)/.test(o.overflowY + ' ' + o.overflowX)) return p;
+    }
+    return null;
+  }
+  function scanSticky() {
+    stickies = [];
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i], cs = getComputedStyle(el);
+      if (cs.position !== 'sticky' || scrollParent(el)) continue;
+      el.classList.add('sco-stick');
+      stickies.push({ el: el, T: cs.top !== 'auto' ? parseFloat(cs.top) : null, B: cs.bottom !== 'auto' ? parseFloat(cs.bottom) : null });
+    }
+  }
+  function placeSticky() {
+    var tall = VIEW.tall(), vt = VIEW.top(), vh = VIEW.height();
+    stickies.forEach(function (s) {
+      var el = s.el; if (!el.isConnected) return;
+      if (!tall) { if (el.__sh) { el.__sh = 0; el.style.translate = ''; } return; }
+      var cur = el.__sh || 0, r = el.getBoundingClientRect(); if (!r.height && !r.width) return;
+      // its containing box: the nearest one that is drawn (a wrapper with display: contents has no box)
+      var pe = el.parentElement; while (pe && pe !== document.body && getComputedStyle(pe).display === 'contents') pe = pe.parentElement;
+      var nat = r.top - cur, hgt = r.height, p = (pe || el.parentElement).getBoundingClientRect(), sh = 0;
+      if (s.T != null) { sh = Math.max(0, vt + s.T - nat); sh = Math.min(sh, Math.max(0, p.bottom - hgt - nat)); }
+      else if (s.B != null) { sh = Math.min(0, vt + vh - s.B - (nat + hgt)); sh = Math.max(sh, Math.min(0, p.top - nat)); }
+      sh = Math.round(sh);
+      if (sh !== cur) { el.__sh = sh; el.style.translate = sh ? '0 ' + sh + 'px' : ''; }
+    });
+  }
+  /* the lesson index in the tall frame: the section in view, the sections passed, how far the learner has read (the page\'s
+     own tracker reads the window\'s scroll, which never moves there) */
+  function trackToc() {
+    if (!VIEW.tall()) return;
+    var list = document.getElementById('toc-list'), line = document.getElementById('toc-bar'), secs = document.querySelectorAll('#lesson > .section:not(.is-cont)');
+    if (!list || !secs.length) return;
+    var btns = list.querySelectorAll('.toc-btn'), vt = VIEW.top(), vh = VIEW.height(), k = 0;
+    [].forEach.call(secs, function (s, i) { if (s.getBoundingClientRect().top < vt + vh * .35) k = i; });
+    var max = document.documentElement.scrollHeight - vh;
+    if (max > 0 && vt >= max - 2) k = secs.length - 1;
+    [].forEach.call(btns, function (b, i) { b.setAttribute('aria-current', String(i === k)); b.classList.toggle('is-past', i < k); });
+    if (line) line.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, vt / max) : 0) + ')';
+    var bar = document.getElementById('toc'), head = document.querySelector('.bar');
+    if (bar && head) { var stuck = bar.getBoundingClientRect().top <= (S.headerScrolls ? vt : head.getBoundingClientRect().bottom) + 1; bar.classList.toggle('is-stuck', stuck); document.body.classList.toggle('toc-stuck', stuck); }
+  }
+  /* a full screen in the tall frame holds the platform\'s box still; with inner scrolling, it holds the page\'s own box */
+  var maxOn = false;
+  function watchMax() {
+    var anyMax = !!document.querySelector('.tour.is-max'), on = VIEW.tall() && anyMax;
+    if (on !== maxOn) { maxOn = on; VIEW.lockParent(on); }
+    if (inner) inner.sc.style.overflowY = anyMax ? 'hidden' : '';
+  }
+  VIEW.on(function () { placeSticky(); trackToc(); });
+
+  /* ---------- inner scrolling (test on one lesson, owner 2026-10-25): the frame as tall as what the learner sees ----------
+     Following the tall frame from inside it always comes a frame late: the platform scrolls its box at once, the header
+     moves with the page, then is put back — it shakes. Here, inside such a frame, the page instead scrolls in one box of
+     its own, and the frame is held at the height of the platform's visible box: position:sticky and fixed work as on any
+     page, with nothing to put back. The window's scrolling (scrollY, scrollTo, the scroll event) is answered from that
+     box, so the page's own scripts work unchanged. If the platform does not let the frame keep that height, everything
+     goes back to following the tall frame. */
+  var inner = null, mode = 'none';
+  function innerScroll() {
+    var fe = VIEW.frame(), pw = VIEW.host(); if (!fe || !pw) return false;
+    try {
+      var D = pw.document, box = null;
+      for (var b = fe.parentElement; b && b !== D.documentElement; b = b.parentElement) { var cs = pw.getComputedStyle(b); if (cs.overflowY !== 'visible') { box = b; break; } }
+      /* the height the learner can see of the frame: from where the frame stands (with every scrolling box around it at its
+         top) down to the nearest edge that cuts it — the platform's own boxes (on Athka X, its scrolling section; or, once
+         the page fits, its «fill» wrapper, which hides what passes it: 130px of the lesson were cut there, 2026-10-25) */
+      var H = function () {
+        var top = fe.getBoundingClientRect().top, bottom = pw.innerHeight;
+        for (var b2 = fe.parentElement; b2 && b2 !== D.documentElement; b2 = b2.parentElement) {
+          var c2 = pw.getComputedStyle(b2); if (c2.overflowY === 'visible') continue;
+          var q = b2.getBoundingClientRect(); bottom = Math.min(bottom, q.top + b2.clientTop + b2.clientHeight);
+          if (/(auto|scroll)/.test(c2.overflowY)) top += b2.scrollTop;
+        }
+        return Math.max(240, Math.round(bottom - top));
+      };
+      // the platform's page: one rule holds this frame at that height (its own value written in the rule: the platform\'s
+      // page rewrites the frame\'s style attribute, so nothing can be kept there — seen on Athka X, 2026-10-25)
+      var pst = D.getElementById('sco-inner-css'); if (!pst) { pst = D.createElement('style'); pst.id = 'sco-inner-css'; (D.head || D.documentElement).appendChild(pst); }
+      // this page: its body in one box
+      var sc = document.createElement('div'); sc.id = 'sco-scroller';
+      while (document.body.firstChild) sc.appendChild(document.body.firstChild);
+      document.body.appendChild(sc);
+      var rcs = getComputedStyle(document.documentElement); sc.style.scrollPaddingTop = rcs.scrollPaddingTop; sc.style.scrollBehavior = rcs.scrollBehavior;
+      // the window's scrolling, answered from the box
+      var W = window, B = document.body, R = document.documentElement, saved = {};
+      ['scrollTo', 'scroll', 'scrollBy'].forEach(function (m) { saved[m] = W[m]; });
+      ['append', 'appendChild', 'prepend', 'insertBefore'].forEach(function (m) { saved['b' + m] = B[m]; });
+      var fwd = function (m) { return function (a, b2) { if (a && typeof a === 'object') return sc[m](a); return sc[m](+a || 0, +b2 || 0); }; };
+      W.scrollTo = fwd('scrollTo'); W.scroll = fwd('scrollTo'); W.scrollBy = fwd('scrollBy');
+      // (only the window: the document keeps telling its true height — the box\'s — for the platform measures it)
+      // (the window's own properties are kept, to be put back as they were: on the global object they are its own, and
+      // deleting them would leave none)
+      var orig = {}; ['scrollY', 'pageYOffset'].forEach(function (k) { orig[k] = Object.getOwnPropertyDescriptor(W, k) || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(W), k); });
+      var def = function (o, k, get, set) { try { Object.defineProperty(o, k, { get: get, set: set, configurable: true }); } catch (e) { } };
+      def(W, 'scrollY', function () { return sc.scrollTop; }); def(W, 'pageYOffset', function () { return sc.scrollTop; });
+      // what the page adds to its body later goes into the box (it scrolls with the page, as before)
+      B.append = function () { return sc.append.apply(sc, arguments); };
+      B.prepend = function () { return sc.prepend.apply(sc, arguments); };
+      B.appendChild = function (n) { return n === sc ? saved.bappendChild.call(B, n) : sc.appendChild(n); };
+      B.insertBefore = function (n, ref) { return !ref || ref.parentNode === sc ? sc.insertBefore(n, ref || null) : saved.binsertBefore.call(B, n, ref); };
+      // the page's own index reads the document's height, which is now the box's: its reading line and its last section are
+      // kept here, from the scrolling box, just after the page's own tracker has run in the same frame
+      var trq = 0, track = function () {
+        trq = 0; var list = document.getElementById('toc-list'), line = document.getElementById('toc-bar'), secs = document.querySelectorAll('#lesson > .section:not(.is-cont)'); if (!list || !secs.length) return;
+        var max = sc.scrollHeight - sc.clientHeight, k = 0;
+        [].forEach.call(secs, function (s2, i) { if (s2.getBoundingClientRect().top < innerHeight * .35) k = i; });
+        if (max > 0 && sc.scrollTop >= max - 2) k = secs.length - 1;
+        [].forEach.call(list.querySelectorAll('.toc-btn'), function (b3, i) { b3.setAttribute('aria-current', String(i === k)); b3.classList.toggle('is-past', i < k); });
+        if (line) line.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, sc.scrollTop / max) : 0) + ')';
+        // the index held at the top (the page's own test measures it against the header, which may now scroll away)
+        var toc = document.getElementById('toc'), head = document.querySelector('.bar');
+        if (toc && head) { var stuck = toc.getBoundingClientRect().top <= (S.headerScrolls ? 0 : head.getBoundingClientRect().bottom) + 1; toc.classList.toggle('is-stuck', stuck); document.body.classList.toggle('toc-stuck', stuck); }
+      };
+      // (in the same frame as the page's own tracker and just after it — its reading line, from the document's height, now
+      // says 0: written a frame later, the line jumped between 0 and its value, owner 2026-10-25: «يزيد وينقص عشوائي»)
+      var later = function () { if (!trq) trq = requestAnimationFrame(track); };
+      var fire = function () { document.dispatchEvent(new Event('scroll', { bubbles: true })); later(); };
+      sc.addEventListener('scroll', fire, { passive: true });
+      addEventListener('resize', later);
+      // the frame at the height of the visible box: the page says so (its own height), and one rule in the platform's page
+      var curH = 0, setH = function () {
+        var h = H(); if (h === curH) return; curH = h;
+        R.style.setProperty('--sco-own-h', h + 'px');
+        pst.textContent = 'iframe[data-sco-inner]{height:' + h + 'px!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important}';
+      };
+      fe.setAttribute('data-sco-inner', '1'); setH();
+      R.classList.add('sco-inner'); R.setAttribute('data-sco-mode', 'inner');
+      pw.addEventListener('resize', setH);
+      var ro = box && pw.ResizeObserver ? new pw.ResizeObserver(setH) : null; if (ro) ro.observe(box);
+      // the platform changes its own layout without any resize (Athka X turns «auto height» into «fill» once the page fits):
+      // the room is read again every so often
+      var again = setInterval(setH, 500);
+      var undo = function () {
+        try { fe.removeAttribute('data-sco-inner'); pst.textContent = ''; } catch (e) { }
+        pw.removeEventListener('resize', setH); if (ro) ro.disconnect(); clearInterval(again);
+      };
+      addEventListener('pagehide', undo);
+      inner = { sc: sc, undo: undo, leave: function () {
+        // back to following the tall frame: the page as it was (its body unwrapped), the window answering for itself again
+        undo(); R.classList.remove('sco-inner'); R.style.removeProperty('--sco-own-h'); R.setAttribute('data-sco-mode', 'follow');
+        W.scrollTo = saved.scrollTo; W.scroll = saved.scroll; W.scrollBy = saved.scrollBy;
+        ['scrollY', 'pageYOffset'].forEach(function (k) { try { if (orig[k]) Object.defineProperty(W, k, orig[k]); else delete W[k]; } catch (e) { } });
+        ['append', 'appendChild', 'prepend', 'insertBefore'].forEach(function (m) { B[m] = saved['b' + m]; });
+        sc.removeEventListener('scroll', fire);
+        while (sc.firstChild) B.insertBefore(sc.firstChild, sc); B.removeChild(sc);
+        inner = null; mode = 'follow'; window.samaiSco.mode = mode; scanSticky(); VIEW.update();
+      } };
+      // the frame must come to that height and keep it: if the platform will not have it, back to following
+      var bad = 0, n = 0, watch = setInterval(function () {
+        n++; var got = fe.getBoundingClientRect().height;
+        bad = Math.abs(got - curH) > 6 ? bad + 1 : 0;
+        if (bad >= 6 && inner) { clearInterval(watch); inner.leave(); }
+        if (n > 48) clearInterval(watch);
+      }, 250);
+      mode = 'inner'; window.samaiSco.mode = mode;
+      try { sc.scrollTop = 0; } catch (e) { }
+      VIEW.update();
+      return true;
+    } catch (e) { return false; }
+  }
+  /* inner scrolling is tried as soon as the frame shows itself tall (the platform makes it so once the page has loaded) */
+  var tryUntil = Date.now() + 8000;
+  function tryInner() {
+    if (!S.inner || mode !== 'none' || !document.body) return;
+    if (VIEW.tall()) { if (!innerScroll()) { mode = 'follow'; window.samaiSco.mode = mode; document.documentElement.setAttribute('data-sco-mode', 'follow'); } }
+    else if (Date.now() > tryUntil) mode = 'follow';
+  }
+  VIEW.on(tryInner);
+
+  /* ---------- no browser tooltips (from pd-polish.js) ---------- */
+  function noTips(doc) {
+    if (!doc || doc.__pdNoTips || !doc.documentElement) return; doc.__pdNoTips = 1;
+    var name = function (e, t) { if (t && !e.hasAttribute('aria-label') && !e.hasAttribute('aria-labelledby') && !(e.textContent || '').trim()) e.setAttribute('aria-label', t); };
+    var fix = function (e) {
+      if (e.nodeType !== 1) return;
+      if (e.hasAttribute('title')) { name(e, e.getAttribute('title')); e.removeAttribute('title'); }
+      if (e.tagName && e.tagName.toLowerCase() === 'title' && e.parentNode && e.parentNode.namespaceURI === 'http://www.w3.org/2000/svg') {
+        var svg = e.parentNode; if (!svg.hasAttribute('aria-label')) svg.setAttribute('aria-label', (e.textContent || '').trim()); if (!svg.hasAttribute('role')) svg.setAttribute('role', 'img');
+        e.parentNode.removeChild(e);
+      }
+    };
+    var sweep = function (root) { if (root.nodeType !== 1) return; fix(root); [].forEach.call(root.querySelectorAll('[title], svg title'), fix); };
+    sweep(doc.documentElement);
+    try {
+      new MutationObserver(function (ms) {
+        ms.forEach(function (m) { if (m.type === 'attributes') fix(m.target); else [].forEach.call(m.addedNodes, sweep); });
+      }).observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+    } catch (e) { }
+  }
+
+  /* ---------- no page-to-page links: each page is its own item on the platform ---------- */
+  function unlink(root) {
+    [].forEach.call((root || document).querySelectorAll('a[href]'), function (a) {
+      var h = a.getAttribute('href') || '';
+      if (/^(https?:|mailto:|tel:|#|data:|blob:)/i.test(h) || !/\.html?(#|\?|$)/i.test(h)) return;
+      a.removeAttribute('href'); a.classList.add('sco-nolink'); a.setAttribute('aria-disabled', 'true');
+    });
+    [].forEach.call(document.querySelectorAll('.samai-page-nav'), function (n) { n.remove(); });
+  }
+
+  /* ---------- SCORM: the LMS's API (2004 first, then 1.2), in the frame's parents or its opener (from pd-scorm.js) ---------- */
+  var api = null, v = 0, live = false, ended = false;
+  function find(win, nm) { for (var n = 0; win && n < 15; n++) { try { if (win[nm]) return win[nm]; } catch (e) { return null; } if (!win.parent || win.parent === win) break; win = win.parent; } return null; }
+  try {
+    api = find(window, 'API_1484_11') || (window.opener && find(window.opener, 'API_1484_11')); v = api ? 2004 : 0;
+    if (!api) { api = find(window, 'API') || (window.opener && find(window.opener, 'API')); v = api ? 12 : 0; }
+  } catch (e) { api = null; v = 0; }
+  var call = function (m12, m04, a, b) { try { return v === 2004 ? api[m04](a === undefined ? '' : a, b) : api[m12](a === undefined ? '' : a, b); } catch (e) { return ''; } };
+  if (api) { var r0 = call('LMSInitialize', 'Initialize'); live = r0 === true || r0 === 'true'; }
+  function get(k) { return live ? String(call('LMSGetValue', 'GetValue', k) || '') : ''; }
+  function set(k, x) { if (live) call('LMSSetValue', 'SetValue', k, String(x)); }
+  var ct = 0; function commit(now) { if (!live) return; clearTimeout(ct); if (now) call('LMSCommit', 'Commit'); else ct = setTimeout(function () { call('LMSCommit', 'Commit'); }, 400); }
+  var t0 = Date.now();
+  function sessionTime() { var s = Math.round((Date.now() - t0) / 1000), hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return v === 2004 ? 'PT' + hh + 'H' + mm + 'M' + ss + 'S' : ('000' + hh).slice(-4) + ':' + ('0' + mm).slice(-2) + ':' + ('0' + ss).slice(-2); }
+  function finish() { if (!live || ended) return; ended = true; set(v === 2004 ? 'cmi.session_time' : 'cmi.core.session_time', sessionTime()); commit(true); call('LMSFinish', 'Terminate'); }
+  var store = { get: function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set: function (k, x) { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { } } };
+  var pad = function (n) { return ('0' + n).slice(-2); };
+  var KEY = 'samai2:U' + pad(S.u || 0) + ':L' + pad(S.l || 0);
+  window.samaiSco = { api: api, version: v, live: live, get: get, set: set, commit: commit, finish: finish, key: KEY, view: VIEW, mode: mode };
+
+  /* an intro (the course\'s, a unit\'s): complete once opened */
+  if (S.kind === 'unit' || S.kind === 'intro') {
+    if (v === 2004) { set('cmi.completion_status', 'completed'); set('cmi.progress_measure', '1'); set('cmi.exit', 'normal'); }
+    else if (v === 12) set('cmi.core.lesson_status', 'completed');
+    commit(true);
+    store.set(KEY, { done: 1, at: Date.now() });
+  }
+
+  /* a lesson: each section counts once the learner has seen it; all of them = complete */
+  function lessonProgress() {
+    var secs = [].slice.call(document.querySelectorAll('#lesson > .section[id]'));
+    if (!secs.length) return;
+    var rec = store.get(KEY) || { seen: {} }; rec.seen = rec.seen || {};
+    var sd = get('cmi.suspend_data'), from = null; try { from = sd ? JSON.parse(sd) : null; } catch (e) { from = null; }
+    if (from && from.seen) for (var id in from.seen) if (from.seen[id]) rec.seen[id] = 1;
+    if (live && v === 2004 && get('cmi.completion_status') === 'not attempted') { set('cmi.completion_status', 'incomplete'); commit(); }
+    if (live && v === 12 && get('cmi.core.lesson_status') === 'not attempted') { set('cmi.core.lesson_status', 'incomplete'); commit(); }
+    var last = -1;
+    function report() {
+      var A = window.samaiActs, a = A ? A.left() : 0, n = secs.filter(function (s) { return rec.seen[s.id]; }).length; if (n * 1000 + a === last) return; last = n * 1000 + a;
+      rec.at = Date.now(); store.set(KEY, rec);
+      if (!live) return;
+      var ok = n >= secs.length && !a;
+      set('cmi.suspend_data', JSON.stringify({ v: 1, seen: rec.seen, at: rec.at, acts: A ? A.ids() : [] }));
+      if (v === 2004) { set('cmi.progress_measure', Math.min(1, (n / secs.length + (A ? A.frac() : 1)) / 2).toFixed(2)); set('cmi.completion_status', ok ? 'completed' : 'incomplete'); set('cmi.exit', ok ? 'normal' : 'suspend'); }
+      else { set('cmi.core.lesson_status', ok ? 'completed' : 'incomplete'); set('cmi.core.exit', ok ? '' : 'suspend'); }
+      commit(ok);
+    }
+    function look() {
+      var vt = VIEW.top(), vh = VIEW.height();
+      secs.forEach(function (s) {
+        if (rec.seen[s.id]) return;
+        var r = s.getBoundingClientRect(); if (!r.height) return;
+        var seen = Math.min(r.bottom, vt + vh) - Math.max(r.top, vt);
+        if (seen >= Math.min(r.height, vh) * 0.4) rec.seen[s.id] = 1;
+      });
+      report();
+    }
+    VIEW.on(look); addEventListener('scroll', function () { VIEW.update(); }, { passive: true });
+    look(); setInterval(look, 1500);
+  }
+
+  function ready() {
+    noTips(document); unlink();
+    scanSticky(); VIEW.update(); tryInner();
+    setTimeout(function () { scanSticky(); VIEW.update(); tryInner(); }, 2500);
+    setInterval(watchMax, 400);
+    if (S.kind === 'lesson') lessonProgress();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(ready, 0); }); else setTimeout(ready, 0);
+  addEventListener('load', function () { scanSticky(); VIEW.update(); });
+  addEventListener('pagehide', finish);
+  addEventListener('beforeunload', finish);
+})();
+
+</script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
 <title>سماي 2 — الوحدة 6 · الدرس 2: المشروع الختامي</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii01NSAwIDU5MSA1OTEiPjxsaW5lYXJHcmFkaWVudCBpZD0iczJsIiB4MT0iMCIgeTE9IjEiIHgyPSIwIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOTZDNzREIi8+PHN0b3Agb2Zmc2V0PSIuMzgiIHN0b3AtY29sb3I9IiM0Q0JDOTQiLz48c3RvcCBvZmZzZXQ9Ii44MSIgc3RvcC1jb2xvcj0iIzI2MzU3MCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzI2MzU3MCIvPjwvbGluZWFyR3JhZGllbnQ+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTY4IDY1aDM0MHY0NjVINjh6Ii8+PHBhdGggZmlsbD0idXJsKCNzMmwpIiBkPSJNMTc5IDAgMCAxMDN2NDg4aDQ4MVYwWk03OSAyNTFxLTEtMzkgOS03MiAxMS0zNSAzMi01OSAyMS0yNiA1My00MHQ3My0xNHEzMiAwIDYwIDkgMjggMTEgNTEgMjlhMTM3IDEzNyAwIDAxNDggMTA3IDE1NCAxNTQgMCAwMS0yNSA4NHEtMTEgMTYtMjYgMzAtMTQgMTQtMzEgMjVsLTY3IDQ1YTQwOSA0MDkgMCAwMC00NiA0MGgxOTd2OTRINjl2LTlxMC00MCAxMS02OSAxMi0zMCAzMi01MyAxOS0yMyA0NS00Mmw4NC01OXExNi0xMCAyOS0yMiAxMi0xMiAyMS0yNiA4LTEzIDgtMzEtMS0yOC0xNi00M2E1NSA1NSAwIDAwLTQxLTE2cS0xOCAwLTI4IDgtMTIgNy0xOSAyMS03IDEzLTExIDI5bC0zIDM0djlINzl6Ii8+PC9zdmc+">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="assets/fonts/plex.css">
+<link rel="stylesheet" href="assets/fa/css/all.min.css">
 <style>
 /* ======================================================================
    SAMAI 2 · page template — a small design system
@@ -4286,7 +4672,7 @@ main + .footer{margin-top:0;border-top:0}
 /* a closing state says its own words in the counter (no «الخطوة» before them) */
 .tour.is-by-doing .tour-counter.is-words::before{content:none}
 .tour-counter.is-words b{font-size:14px}
-/* ---- quiz: a question's own quiet hint beside its stem (U2_L3 «أي وكيل تختار؟ · اختر واحدًا لتظهر النتيجة») ---- */
+/* ---- quiz: a question's own quiet hint beside its stem (U2_L3 «أي وكيل تختار؟ · اختر واحداً لتظهر النتيجة») ---- */
 .q-def:has(.q-hint){flex-wrap:wrap;align-items:baseline;column-gap:var(--space-3);row-gap:2px}
 .q-hint{font-size:var(--fs-2);font-weight:500;line-height:1.7;color:var(--muted)}
 /* ---- U2_L2 case quiz: «المهمة» heads the case (step 1) and the question is step 2, as the original numbers them ---- */
@@ -4585,7 +4971,7 @@ main + .footer{margin-top:0;border-top:0}
   .ax-ai>.ax-ai-b>:not(.ax-meta){grid-column:1/-1}
 }
 
-/* ---- U3_L1 · «كيف يتعامل تطبيق الذكاء الاصطناعي مع الأمر الغير واضح؟» ---- */
+/* ---- U3_L1 · «كيف يتعامل تطبيق الذكاء الاصطناعي مع الأمر غير الواضح؟» ---- */
 .gf-chat .gf-body{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);padding:var(--space-4) var(--space-4) var(--space-3)}
 .gf-chat .win-msg.is-me{max-width:88%}
 .gf-chat .win-composer{margin:0 var(--space-3) var(--space-3)}
@@ -6691,6 +7077,25 @@ b,strong{font-weight:700}
   #s-project .cw .roles:has(> .rl:nth-child(5):last-child) > .rl:last-child{grid-column:1 / -1}
 }
 </style>
+<style>
+/* ---- (2026-11-08) activity completion: counter in the lesson index + the list of what's left ---- */
+.acts-chip{flex:none;display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-soft);color:var(--text-primary);font:700 13px/1 inherit;cursor:pointer}
+.acts-chip i{color:var(--brand-primary)}
+.acts-chip.is-all{border-color:var(--brand-teal);background:#EAF7F4}.acts-chip.is-all i{color:var(--brand-teal)}
+.toc-btn.acts-open .n{box-shadow:0 0 0 2px #F2B544}
+.toc-btn.acts-ok .n{box-shadow:0 0 0 2px var(--brand-teal)}
+.acts-box{margin-block:32px 8px;padding:20px 24px;border:1px solid var(--line);border-radius:16px;background:var(--surface-soft)}
+.acts-head{display:flex;align-items:center;gap:10px;color:var(--text-primary);font-size:16px}
+.acts-head i{color:var(--brand-primary);font-size:18px}
+.acts-box.is-all{border-color:var(--brand-teal);background:#EAF7F4}.acts-box.is-all .acts-head i{color:var(--brand-teal)}
+.acts-box.is-all .acts-head i::before{content:"\f058"}
+.acts-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.acts-list:empty{display:none}
+.acts-go{display:flex;align-items:center;gap:10px;width:100%;text-align:start;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#FFF;color:var(--text);font:inherit;font-size:14.5px;cursor:pointer}
+.acts-go:hover{border-color:var(--brand-primary)}
+.acts-go .n{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#FDF3E1;color:#A86A00;font-size:12.5px;font-weight:700}
+/* ---- end (2026-11-08) ---- */
+</style>
 </head>
 <body>
 
@@ -6754,12 +7159,12 @@ const CONTENT = {
   "brief": {
    "nav": "الموجز",
    "title": "ما المطلوب في المشروع الختامي؟",
-   "subtitle": "تمرّ في المشروع بخمس محطّات، تطبّق كل محطّة منها جزءًا من الدورة على مهمّتك أنت، ولا يكتمل هذا الدرس إلا بإكمال المحطّات الخمس، فأكملها قبل أن تنتقل إلى **الاختبار النهائي**",
+   "subtitle": "تمرّ في المشروع بخمس محطّات، تطبّق كل محطّة منها جزءاً من الدورة على مهمّتك أنت، ولا يكتمل هذا الدرس إلا بإكمال المحطّات الخمس، فأكملها قبل أن تنتقل إلى **الاختبار النهائي**",
    "nodes": [
     {
      "block": "capHtml",
      "data": {
-      "html": "<h3 class=\"sub\"><i class=\"fa-solid fa-toolbox\"><\/i> ما تحتاجه قبل أن تبدأ<\/h3>\n<div class=\"grid cols-3 needs\">\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-list-check\"><\/i><\/span><div><b>مهمّة متكرّرة من عملك<\/b><p>تؤدّيها مرّة في الشهر على الأقل، ولها بداية ونهاية واضحتان<\/p><\/div><\/article>\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-folder-open\"><\/i><\/span><div><b>مادّة صغيرة تجرّب عليها<\/b><p>ملفّ أو نصّ حقيقي من عملك، تعالج بياناته قبل أن ترفعه<\/p><\/div><\/article>\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-shield-halved\"><\/i><\/span><div><b>تطبيق معتمد في جهتك<\/b><p>تطبيق ذكاء اصطناعي تسمح جهتك باستخدامه لهذا النوع من البيانات<\/p><\/div><\/article>\n<\/div>\n<h3 class=\"sub\"><i class=\"fa-solid fa-route\"><\/i> المحطّات الخمس<\/h3>\n<ol class=\"track\">\n  <li class=\"trk\"><span class=\"trk-n\">1<\/span><b>المهمّة وخطّ الأساس<\/b><p>اختر مهمّة متكرّرة من عملك، وسجّل كم تستغرق الآن وكم مرّة تتكرّر<\/p><em>الوحدة الأولى · الوحدة الثالثة<\/em><\/li>\n  <li class=\"trk\"><span class=\"trk-n\">2<\/span><b>التصميم<\/b><p>قسّم المهمّة إلى خطوات، وحدّد صاحب كل خطوة، وطريقة العمل في التطبيق<\/p><em>الوحدة الثانية · الوحدة الثالثة · الوحدة الرابعة<\/em><\/li>\n  <li class=\"trk\"><span class=\"trk-n\">3<\/span><b>التفويض والبيانات<\/b><p>اكتب بطاقة التفويض بكلماتك، وتأكّد من أن المادّة صالحة للرفع<\/p><em>الوحدة الخامسة<\/em><\/li>\n  <li class=\"trk\"><span class=\"trk-n\">4<\/span><b>الأمر والتحقّق<\/b><p>جهّز أمرًا بإطار RICE، وقائمة تحقّق تراجع بها المخرج قبل اعتماده<\/p><em>الوحدة الثالثة · الوحدة الخامسة<\/em><\/li>\n  <li class=\"trk\"><span class=\"trk-n\">5<\/span><b>التجربة والإطلاق<\/b><p>نفّذ المهمّة مرّة واحدة في التطبيق المعتمد، وسجّل ما حدث، وقرّر خطوتك التالية<\/p><em>الوحدة السادسة<\/em><\/li>\n<\/ol>\n<h3 class=\"sub\"><i class=\"fa-solid fa-star\"><\/i> كيف تعرف أن مشروعك جيّد؟<\/h3>\n<div class=\"grid cols-4 rubric\">\n  <article class=\"card card-snug has-rule rb\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-share-nodes\"><\/i><\/span><b>التفويض <span dir=\"ltr\">Delegation<\/span><\/b><p>قسّمت المهمّة، وحدّدت ما يؤدّيه التطبيق وما يبقى لك<\/p><\/article>\n  <article class=\"card card-snug has-rule rb\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-pen-to-square\"><\/i><\/span><b>الوصف <span dir=\"ltr\">Description<\/span><\/b><p>كتبت أمرًا فيه الدور والتعليمات والسياق والنتيجة المتوقّعة<\/p><\/article>\n  <article class=\"card card-snug has-rule rb\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-magnifying-glass\"><\/i><\/span><b>التحقّق <span dir=\"ltr\">Discernment<\/span><\/b><p>وضعت معيار قبول يمكن فحصه، وراجعت المخرج بقائمة تحقّق قبل اعتماده<\/p><\/article>\n  <article class=\"card card-snug has-rule rb\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-user-shield\"><\/i><\/span><b>المسؤولية <span dir=\"ltr\">Diligence<\/span><\/b><p>عالجت البيانات قبل رفعها، واستخدمت تطبيقًا معتمدًا، وبقي القرار لك<\/p><\/article>\n<\/div>\n<div class=\"keyline note\"><i class=\"fa-solid fa-clock\"><\/i><p>يستغرق المشروع نحو <b>45 دقيقة<\/b>، منها ربع ساعة تنفّذ فيها المهمّة في التطبيق، وما تكتبه يُحفظ في هذا المتصفّح، فيمكنك أن تغادر الصفحة لتنفّذ المهمّة ثم تعود لتكمل<\/p><\/div>\n<div class=\"start-cta\">\n  <button class=\"btn ghost\" type=\"button\" data-goto=\"s-example\"><i class=\"fa-solid fa-eye\"><\/i> اطّلع على مثال مكتمل<\/button>\n  <button class=\"btn\" type=\"button\" data-goto=\"s-project\"><i class=\"fa-solid fa-arrow-down\"><\/i> ابدأ مشروعك<\/button>\n<\/div>"
+      "html": "<h3 class=\"sub\"><i class=\"fa-solid fa-toolbox\"><\/i> ما تحتاجه قبل أن تبدأ<\/h3>\n<div class=\"grid cols-3 needs\">\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-list-check\"><\/i><\/span><div><b>مهمّة متكرّرة من عملك<\/b><p>تؤدّيها مرّة في الشهر على الأقل، ولها بداية ونهاية واضحتان<\/p><\/div><\/article>\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-folder-open\"><\/i><\/span><div><b>مادّة صغيرة تجرّب عليها<\/b><p>ملفّ أو نصّ حقيقي من عملك، تعالج بياناته قبل أن ترفعه<\/p><\/div><\/article>\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-shield-halved\"><\/i><\/span><div><b>تطبيق معتمد في جهتك<\/b><p>تطبيق ذكاء اصطناعي تسمح جهتك باستخدامه لهذا النوع من البيانات<\/p><\/div><\/article>\n<\/div>\n<h3 class=\"sub\"><i class=\"fa-solid fa-route\"><\/i> المحطّات الخمس<\/h3>\n<ol class=\"track\">\n  <li class=\"trk\"><span class=\"trk-n\">1<\/span><b>المهمّة وخطّ الأساس<\/b><p>اختر مهمّة متكرّرة من عملك، وسجّل كم تستغرق الآن وكم مرّة تتكرّر<\/p><em>الوحدة الأولى · الوحدة الثالثة<\/em><\/li>\n  <li class=\"trk\"><span class=\"trk-n\">2<\/span><b>التصميم<\/b><p>قسّم المهمّة إلى خطوات، وحدّد صاحب كل خطوة، وطريقة العمل في التطبيق<\/p><em>الوحدة الثانية · الوحدة الثالثة · الوحدة الرابعة<\/em><\/li>\n  <li class=\"trk\"><span class=\"trk-n\">3<\/span><b>التفويض والبيانات<\/b><p>اكتب بطاقة التفويض بكلماتك، وتأكّد من أن المادّة صالحة للرفع<\/p><em>الوحدة الخامسة<\/em><\/li>\n  <li class=\"trk\"><span class=\"trk-n\">4<\/span><b>الأمر والتحقّق<\/b><p>جهّز أمراً بإطار RICE، وقائمة تحقّق تراجع بها المخرج قبل اعتماده<\/p><em>الوحدة الثالثة · الوحدة الخامسة<\/em><\/li>\n  <li class=\"trk\"><span class=\"trk-n\">5<\/span><b>التجربة والإطلاق<\/b><p>نفّذ المهمّة مرّة واحدة في التطبيق المعتمد، وسجّل ما حدث، وقرّر خطوتك التالية<\/p><em>الوحدة السادسة<\/em><\/li>\n<\/ol>\n<h3 class=\"sub\"><i class=\"fa-solid fa-star\"><\/i> كيف تعرف أن مشروعك جيّد؟<\/h3>\n<div class=\"grid cols-4 rubric\">\n  <article class=\"card card-snug has-rule rb\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-share-nodes\"><\/i><\/span><b>التفويض <span dir=\"ltr\">Delegation<\/span><\/b><p>قسّمت المهمّة، وحدّدت ما يؤدّيه التطبيق وما يبقى لك<\/p><\/article>\n  <article class=\"card card-snug has-rule rb\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-pen-to-square\"><\/i><\/span><b>الوصف <span dir=\"ltr\">Description<\/span><\/b><p>كتبت أمراً فيه الدور والتعليمات والسياق والنتيجة المتوقّعة<\/p><\/article>\n  <article class=\"card card-snug has-rule rb\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-magnifying-glass\"><\/i><\/span><b>التحقّق <span dir=\"ltr\">Discernment<\/span><\/b><p>وضعت معيار قبول يمكن فحصه، وراجعت المخرج بقائمة تحقّق قبل اعتماده<\/p><\/article>\n  <article class=\"card card-snug has-rule rb\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-user-shield\"><\/i><\/span><b>المسؤولية <span dir=\"ltr\">Diligence<\/span><\/b><p>عالجت البيانات قبل رفعها، واستخدمت تطبيقاً معتمداً، وبقي القرار لك<\/p><\/article>\n<\/div>\n<div class=\"keyline note\"><i class=\"fa-solid fa-clock\"><\/i><p>يستغرق المشروع نحو <b>45 دقيقة<\/b>، منها ربع ساعة تنفّذ فيها المهمّة في التطبيق، وما تكتبه يُحفظ في هذا المتصفّح، فيمكنك أن تغادر الصفحة لتنفّذ المهمّة ثم تعود لتكمل<\/p><\/div>\n<div class=\"start-cta\">\n  <button class=\"btn ghost\" type=\"button\" data-goto=\"s-example\"><i class=\"fa-solid fa-eye\"><\/i> اطّلع على مثال مكتمل<\/button>\n  <button class=\"btn\" type=\"button\" data-goto=\"s-project\"><i class=\"fa-solid fa-arrow-down\"><\/i> ابدأ مشروعك<\/button>\n<\/div>"
      }
     }
    ]
@@ -6772,7 +7177,7 @@ const CONTENT = {
     {
      "block": "capHtml",
      "data": {
-      "html": "<div class=\"ex\">\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">1<\/span><b>المهمّة وخطّ الأساس<\/b><\/div>\n    <dl class=\"ex-dl\">\n      <div><dt>المهمّة<\/dt><dd>تحليل شكاوى المستفيدين في النصف الأول من شهر مايو لعيادتين في المنشأة الصحية، وتحديد الموضوعات الثلاثة الأكثر تكرارًا وفرص تحسينها<\/dd><\/div>\n      <div><dt>مادّة التجربة<\/dt><dd>ملف نصوص 48 شكوى للنصف الأول من مايو برموز تسلسلية بعد إزالة البيانات التعريفية، ودليل تصنيف الموضوعات<\/dd><\/div>\n      <div><dt>الوقت الآن<\/dt><dd>150 دقيقة في كل مرّة، مرّتين في الشهر<\/dd><\/div>\n      <div><dt>أكثر ما يتعبه<\/dt><dd>الوقت الذي تستغرقه<\/dd><\/div>\n    <\/dl>\n  <\/article>\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">2<\/span><b>التصميم<\/b><\/div>\n    <ol class=\"ex-steps\">\n      <li><span>تجهيز نصوص الشكاوى برموز وحذف كل ما يكشف الهوية<\/span><em class=\"own own-me\"><i class=\"fa-solid fa-user\"><\/i> أنا<\/em><\/li>\n      <li><span>تصنيف الشكاوى وحساب عددها ونسبتها لكل موضوع وترتيبها<\/span><em class=\"own own-ai\"><i class=\"fa-solid fa-robot\"><\/i> التطبيق<\/em><\/li>\n      <li><span>اقتراح تحسين للموضوعات الثلاثة الأكثر تكرارًا مع أمثلة داعمة<\/span><em class=\"own own-review\"><i class=\"fa-solid fa-user-check\"><\/i> التطبيق يقترح وأنا أعتمد<\/em><\/li>\n      <li><span>تقييم أسباب الشكاوى واعتماد إجراءات التحسين<\/span><em class=\"own own-me\"><i class=\"fa-solid fa-user\"><\/i> أنا<\/em><\/li>\n    <\/ol>\n    <dl class=\"ex-dl\">\n      <div><dt>طريقة العمل<\/dt><dd>مشروع في التطبيق، يُحفظ فيه دليل تصنيف الموضوعات ونموذج التحليل ليُستخدما في كل مرّة<\/dd><\/div>\n      <div><dt>الأتمتة<\/dt><dd>تُؤتمت أجزاؤها الثابتة فقط لاحقًا لتكرارها في «التطبيق المعتمد في الجهة»، لكن تفسير الشكاوى واعتماد التحسينات تقدير مهني<\/dd><\/div>\n      <div><dt>التطبيق<\/dt><dd>التطبيق المعتمد في الجهة<\/dd><\/div>\n    <\/dl>\n  <\/article>\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">3<\/span><b>التفويض والبيانات<\/b><\/div>\n    <dl class=\"ex-dl\">\n      <div><dt>ما يُسند إلى التطبيق<\/dt><dd>تصنيف الشكاوى وحساب عددها ونسبتها لكل موضوع وترتيبها، واقتراح تحسين للموضوعات الثلاثة الأكثر تكرارًا مع أمثلة داعمة<\/dd><\/div>\n      <div><dt>ما يبقى لي<\/dt><dd>إزالة بيانات الهوية، ومطابقة النتائج بالملف، وتقييم الأسباب واعتماد إجراءات التحسين<\/dd><\/div>\n      <div><dt>البيانات<\/dt><dd>نصوص الشكاوى برموز ودليل التصنيف فقط، بلا أسماء أو هويّات أو أرقام تواصل أو أي تفاصيل تكشف هوية المرضى والموظفين<\/dd><\/div>\n      <div><dt>معيار القبول<\/dt><dd>لكل موضوع عدد ونسبة يطابقان الملف، وللثلاثة الأكثر تكرارًا أمثلة داعمة وتحسين مقترح، دون اعتبار التكرار دليلًا على السبب<\/dd><\/div>\n      <div><dt>فحص البيانات<\/dt><dd>نعم في الأسئلة الثلاثة<\/dd><\/div>\n    <\/dl>\n  <\/article>\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">4<\/span><b>الأمر والتحقّق<\/b><\/div>\n    <p class=\"ptext ex-prompt\"><span class=\"rice-r\">بصفتك محلّل تجربة المستفيد<\/span>، <span class=\"rice-i\">أحتاج تحليل شكاوى المستفيدين في النصف الأول من مايو لعيادتين في المنشأة الصحية، وتحديدًا تصنيفها وحساب عددها ونسبتها لكل موضوع وترتيبها، واقتراح تحسين للموضوعات الثلاثة الأكثر تكرارًا مع أمثلة داعمة<\/span>. <span class=\"rice-c\">اعتمد حصريًّا على نصوص الشكاوى الـ 48 المرفقة برموز ودليل تصنيف الموضوعات<\/span>. <span class=\"rice-e\">ويكون المخرج مقبولًا إذا كان لكل موضوع عدد ونسبة يطابقان الملف، وللثلاثة الأكثر تكرارًا أمثلة داعمة وتحسين مقترح، دون اعتبار التكرار دليلًا على السبب، ولا تُضف أي معلومة غير واردة في المادّة<\/span><\/p>\n    <dl class=\"ex-dl\">\n      <div><dt>بند التحقّق الخاص<\/dt><dd>مجموع الشكاوى في التحليل 48، ويطابق عدد شكاوى الملف<\/dd><\/div>\n    <\/dl>\n  <\/article>\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">5<\/span><b>التجربة والإطلاق<\/b><\/div>\n    <dl class=\"ex-dl\">\n      <div><dt>الوقت هذه المرّة<\/dt><dd>60 دقيقة مع المراجعة<\/dd><\/div>\n      <div><dt>معيار القبول<\/dt><dd>تحقّق بعد تصحيح<\/dd><\/div>\n      <div><dt>ما صحّحه<\/dt><dd>صنّف التطبيق الشكوى 14 عن تأخّر الرد الهاتفي ضمن «انتظار العيادة»، فصحّحها إلى «التواصل» وفق الدليل وأعاد الحساب<\/dd><\/div>\n      <div><dt>القرار<\/dt><dd>يعدّل البطاقة ويكرّر، فيطلب مطابقة موضوع كل شكوى بتعريفه في دليل التصنيف قبل الحساب<\/dd><\/div>\n      <div><dt>الأثر<\/dt><dd>وفّر 90 دقيقة في التجربة الأولى، أي نحو 3 ساعات في الشهر إن ثبتت النتيجة<\/dd><\/div>\n    <\/dl>\n  <\/article>\n<\/div>\n<div class=\"keyline note\"><i class=\"fa-solid fa-lightbulb\"><\/i><p>لاحظ أن التجربة الأولى <b>لم تنجح كاملة<\/b>، وهذا متوقّع، فقيمة المحطّة الخامسة أنها تكشف ما يحتاج إلى تعديل قبل أن تعتمد الطريقة<\/p><\/div>"
+      "html": "<div class=\"ex\">\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">1<\/span><b>المهمّة وخطّ الأساس<\/b><\/div>\n    <dl class=\"ex-dl\">\n      <div><dt>المهمّة<\/dt><dd>تحليل شكاوى المستفيدين في النصف الأول من شهر مايو لعيادتين في المنشأة الصحية، وتحديد الموضوعات الثلاثة الأكثر تكراراً وفرص تحسينها<\/dd><\/div>\n      <div><dt>مادّة التجربة<\/dt><dd>ملف نصوص 48 شكوى للنصف الأول من مايو برموز تسلسلية بعد إزالة البيانات التعريفية، ودليل تصنيف الموضوعات<\/dd><\/div>\n      <div><dt>الوقت الآن<\/dt><dd>150 دقيقة في كل مرّة، مرّتين في الشهر<\/dd><\/div>\n      <div><dt>أكثر ما يتعبه<\/dt><dd>الوقت الذي تستغرقه<\/dd><\/div>\n    <\/dl>\n  <\/article>\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">2<\/span><b>التصميم<\/b><\/div>\n    <ol class=\"ex-steps\">\n      <li><span>تجهيز نصوص الشكاوى برموز وحذف كل ما يكشف الهوية<\/span><em class=\"own own-me\"><i class=\"fa-solid fa-user\"><\/i> أنا<\/em><\/li>\n      <li><span>تصنيف الشكاوى وحساب عددها ونسبتها لكل موضوع وترتيبها<\/span><em class=\"own own-ai\"><i class=\"fa-solid fa-robot\"><\/i> التطبيق<\/em><\/li>\n      <li><span>اقتراح تحسين للموضوعات الثلاثة الأكثر تكراراً مع أمثلة داعمة<\/span><em class=\"own own-review\"><i class=\"fa-solid fa-user-check\"><\/i> التطبيق يقترح وأنا أعتمد<\/em><\/li>\n      <li><span>تقييم أسباب الشكاوى واعتماد إجراءات التحسين<\/span><em class=\"own own-me\"><i class=\"fa-solid fa-user\"><\/i> أنا<\/em><\/li>\n    <\/ol>\n    <dl class=\"ex-dl\">\n      <div><dt>طريقة العمل<\/dt><dd>مشروع في التطبيق، يُحفظ فيه دليل تصنيف الموضوعات ونموذج التحليل ليُستخدما في كل مرّة<\/dd><\/div>\n      <div><dt>الأتمتة<\/dt><dd>تُؤتمت أجزاؤها الثابتة فقط لاحقاً لتكرارها في «التطبيق المعتمد في الجهة»، لكن تفسير الشكاوى واعتماد التحسينات تقدير مهني<\/dd><\/div>\n      <div><dt>التطبيق<\/dt><dd>التطبيق المعتمد في الجهة<\/dd><\/div>\n    <\/dl>\n  <\/article>\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">3<\/span><b>التفويض والبيانات<\/b><\/div>\n    <dl class=\"ex-dl\">\n      <div><dt>ما يُسند إلى التطبيق<\/dt><dd>تصنيف الشكاوى وحساب عددها ونسبتها لكل موضوع وترتيبها، واقتراح تحسين للموضوعات الثلاثة الأكثر تكراراً مع أمثلة داعمة<\/dd><\/div>\n      <div><dt>ما يبقى لي<\/dt><dd>إزالة بيانات الهوية، ومطابقة النتائج بالملف، وتقييم الأسباب واعتماد إجراءات التحسين<\/dd><\/div>\n      <div><dt>البيانات<\/dt><dd>نصوص الشكاوى برموز ودليل التصنيف فقط، بلا أسماء أو هويّات أو أرقام تواصل أو أي تفاصيل تكشف هوية المرضى والموظفين<\/dd><\/div>\n      <div><dt>معيار القبول<\/dt><dd>لكل موضوع عدد ونسبة يطابقان الملف، وللثلاثة الأكثر تكراراً أمثلة داعمة وتحسين مقترح، دون اعتبار التكرار دليلاً على السبب<\/dd><\/div>\n      <div><dt>فحص البيانات<\/dt><dd>نعم في الأسئلة الثلاثة<\/dd><\/div>\n    <\/dl>\n  <\/article>\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">4<\/span><b>الأمر والتحقّق<\/b><\/div>\n    <p class=\"ptext ex-prompt\"><span class=\"rice-r\">بصفتك محلّل تجربة المستفيد<\/span>، <span class=\"rice-i\">أحتاج تحليل شكاوى المستفيدين في النصف الأول من مايو لعيادتين في المنشأة الصحية، وتحديداً تصنيفها وحساب عددها ونسبتها لكل موضوع وترتيبها، واقتراح تحسين للموضوعات الثلاثة الأكثر تكراراً مع أمثلة داعمة<\/span>. <span class=\"rice-c\">اعتمد حصرياً على نصوص الشكاوى الـ 48 المرفقة برموز ودليل تصنيف الموضوعات<\/span>. <span class=\"rice-e\">ويكون المخرج مقبولاً إذا كان لكل موضوع عدد ونسبة يطابقان الملف، وللثلاثة الأكثر تكراراً أمثلة داعمة وتحسين مقترح، دون اعتبار التكرار دليلاً على السبب، ولا تُضف أي معلومة غير واردة في المادّة<\/span><\/p>\n    <dl class=\"ex-dl\">\n      <div><dt>بند التحقّق الخاص<\/dt><dd>مجموع الشكاوى في التحليل 48، ويطابق عدد شكاوى الملف<\/dd><\/div>\n    <\/dl>\n  <\/article>\n  <article class=\"ex-st\">\n    <div class=\"ex-h\"><span class=\"ex-n\">5<\/span><b>التجربة والإطلاق<\/b><\/div>\n    <dl class=\"ex-dl\">\n      <div><dt>الوقت هذه المرّة<\/dt><dd>60 دقيقة مع المراجعة<\/dd><\/div>\n      <div><dt>معيار القبول<\/dt><dd>تحقّق بعد تصحيح<\/dd><\/div>\n      <div><dt>ما صحّحه<\/dt><dd>صنّف التطبيق الشكوى 14 عن تأخّر الرد الهاتفي ضمن «انتظار العيادة»، فصحّحها إلى «التواصل» وفق الدليل وأعاد الحساب<\/dd><\/div>\n      <div><dt>القرار<\/dt><dd>يعدّل البطاقة ويكرّر، فيطلب مطابقة موضوع كل شكوى بتعريفه في دليل التصنيف قبل الحساب<\/dd><\/div>\n      <div><dt>الأثر<\/dt><dd>وفّر 90 دقيقة في التجربة الأولى، أي نحو 3 ساعات في الشهر إن ثبتت النتيجة<\/dd><\/div>\n    <\/dl>\n  <\/article>\n<\/div>\n<div class=\"keyline note\"><i class=\"fa-solid fa-lightbulb\"><\/i><p>لاحظ أن التجربة الأولى <b>لم تنجح كاملة<\/b>، وهذا متوقّع، فقيمة المحطّة الخامسة أنها تكشف ما يحتاج إلى تعديل قبل أن تعتمد الطريقة<\/p><\/div>"
      }
     }
    ]
@@ -6780,12 +7185,12 @@ const CONTENT = {
   "project": {
    "nav": "مشروعك",
    "title": "مشروعك في خمس محطّات",
-   "subtitle": "تفتح كل محطّة حين تكتمل التي قبلها، وما تكتبه يُحفظ في هذا المتصفّح، ويُكتب أوّلًا بأوّل في ملفّ مشروعك أسفل الصفحة",
+   "subtitle": "تفتح كل محطّة حين تكتمل التي قبلها، وما تكتبه يُحفظ في هذا المتصفّح، ويُكتب أوّلاً بأوّل في ملفّ مشروعك أسفل الصفحة",
    "nodes": [
     {
      "block": "capHtml",
      "data": {
-      "html": "\n<div class=\"workshop\">\n<ol class=\"steps\" id=\"steps\" aria-label=\"تقدّمك في المحطّات\">\n  <li><span class=\"st-n\">1<\/span><span class=\"st-t\">المهمّة<\/span><\/li>\n  <li><span class=\"st-n\">2<\/span><span class=\"st-t\">التصميم<\/span><\/li>\n  <li><span class=\"st-n\">3<\/span><span class=\"st-t\">التفويض<\/span><\/li>\n  <li><span class=\"st-n\">4<\/span><span class=\"st-t\">الأمر<\/span><\/li>\n  <li><span class=\"st-n\">5<\/span><span class=\"st-t\">التجربة<\/span><\/li>\n<\/ol>\n<article class=\"stn\" id=\"stn1\" data-stn=\"1\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn1-b\">\n    <span class=\"stn-n\">1<\/span>\n    <span class=\"stn-t\"><b>المهمّة وخطّ الأساس<\/b><em>الوحدة الأولى · الوحدة الثالثة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"1\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn1-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <div class=\"roles\" id=\"roles\" role=\"group\" aria-label=\"اختيار الدور\"><button class=\"rl on\" type=\"button\" data-r=\"clinician\" aria-pressed=\"true\"><i class=\"fa-solid fa-user-doctor\"><\/i> الممارس الصحي<\/button><button class=\"rl\" type=\"button\" data-r=\"quality\" aria-pressed=\"false\"><i class=\"fa-solid fa-shield-heart\"><\/i> أخصائي الجودة والسلامة<\/button><button class=\"rl\" type=\"button\" data-r=\"coding\" aria-pressed=\"false\"><i class=\"fa-solid fa-file-invoice-dollar\"><\/i> الترميز والمطالبات<\/button><button class=\"rl\" type=\"button\" data-r=\"manager\" aria-pressed=\"false\"><i class=\"fa-solid fa-hospital\"><\/i> مدير منشأة صحية<\/button><button class=\"rl\" type=\"button\" data-r=\"admin\" aria-pressed=\"false\"><i class=\"fa-solid fa-headset\"><\/i> إداري ودعم<\/button><\/div>\n      <div class=\"tasks\" id=\"tasks\" role=\"group\" aria-label=\"اختيار المهمّة\"><\/div>\n      <div class=\"own-wrap\" id=\"ownWrap\" hidden>\n        <div class=\"fld\" data-f=\"own\">\n  <label class=\"fld-l\" for=\"f-own\"><b>اسم مهمّتك<\/b><\/label>\n  <span class=\"fld-in\"><input id=\"f-own\" data-bind=\"own\" type=\"text\" placeholder=\"مهمّة واحدة متكرّرة من عملك\" autocomplete=\"off\"><\/span>\n  <div class=\"fld-hint\" data-hint=\"own\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"own\" hidden><\/p>\n<\/div>\n      <\/div>\n      <div class=\"fld\" data-f=\"task\">\n  <label class=\"fld-l\" for=\"f-task\"><b>صِف المهمّة كما تؤدّيها أنت<\/b><em>ما بدايتها، وما نهايتها، وعلى أي حالة؟<\/em><\/label>\n  <textarea id=\"f-task\" data-bind=\"task\" rows=\"2\" placeholder=\"مهمّة واحدة لها بداية ونهاية واضحتان، بتفاصيل حالتك أنت\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"task\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"task\" hidden><\/p>\n<\/div>\n      <div class=\"fld\" data-f=\"sample\">\n  <label class=\"fld-l\" for=\"f-sample\"><b>على أي مادّة ستجرّبها؟<\/b><em>ملفّ أو نصّ حقيقي صغير من عملك<\/em><\/label>\n  <textarea id=\"f-sample\" data-bind=\"sample\" rows=\"2\" placeholder=\"مثل ملف نصوص 20 شكوى عن خدمات عيادة خلال أسبوع بعد إزالة كل ما يكشف الهوية\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"sample\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"sample\" hidden><\/p>\n<\/div>\n      <div class=\"fld-pair\">\n        <div class=\"fld\" data-f=\"before\">\n  <label class=\"fld-l\" for=\"f-before\"><b>كم تستغرق المهمّة الآن؟<\/b><em>دون ذكاء اصطناعي<\/em><\/label>\n  <span class=\"fld-in has-unit\"><input id=\"f-before\" data-bind=\"before\" type=\"text\" inputmode=\"numeric\" class=\"num\" placeholder=\"\" autocomplete=\"off\"><em>دقيقة<\/em><\/span>\n  <div class=\"fld-hint\" data-hint=\"before\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"before\" hidden><\/p>\n<\/div>\n        <div class=\"fld\" data-f=\"freq\">\n  <label class=\"fld-l\" for=\"f-freq\"><b>كم مرّة تتكرّر في الشهر؟<\/b><\/label>\n  <span class=\"fld-in has-unit\"><input id=\"f-freq\" data-bind=\"freq\" type=\"text\" inputmode=\"numeric\" class=\"num\" placeholder=\"\" autocomplete=\"off\"><em>مرّة<\/em><\/span>\n  <div class=\"fld-hint\" data-hint=\"freq\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"freq\" hidden><\/p>\n<\/div>\n      <\/div>\n      <div class=\"fld\">\n        <p class=\"ask\">ما أكثر ما يتعبك فيها؟ <em>سيكون المؤشّر الذي تتابعه بعد التجربة<\/em><\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"أكثر ما يتعبك في المهمّة\" data-pick=\"pain\">\n  <button class=\"pk\" type=\"button\" data-v=\"time\" aria-pressed=\"false\">الوقت الذي تستغرقه<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"errors\" aria-pressed=\"false\">الأخطاء التي تتكرّر فيها<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"consistency\" aria-pressed=\"false\">اختلاف النتيجة من مرّة لأخرى<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"quality\" aria-pressed=\"false\">جودة المخرج النهائي<\/button>\n<\/div>\n      <\/div>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"1\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"1\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"1\">المحطّة التالية <i class=\"fa-solid fa-arrow-left\"><\/i><\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<article class=\"stn\" id=\"stn2\" data-stn=\"2\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn2-b\">\n    <span class=\"stn-n\">2<\/span>\n    <span class=\"stn-t\"><b>التصميم<\/b><em>الوحدة الثانية · الوحدة الثالثة · الوحدة الرابعة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"2\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn2-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <div class=\"fld\">\n        <p class=\"ask\">قسّم المهمّة إلى خطواتها، وحدّد من يؤدّي كل خطوة <em>من خطوتين إلى أربع<\/em><\/p>\n        <ol class=\"srows\" id=\"srows\"><\/ol>\n        <button class=\"btn ghost add-step\" id=\"addStep\" type=\"button\"><i class=\"fa-solid fa-plus\"><\/i> أضف خطوة<\/button>\n      <\/div>\n      <div class=\"fld\">\n        <p class=\"ask\">كيف ستعمل على المهمّة في التطبيق؟<\/p>\n        <div class=\"pk-row modes\" role=\"group\" aria-label=\"طريقة العمل في التطبيق\" data-pick=\"mode\">\n  <button class=\"pk\" type=\"button\" data-v=\"chat\" aria-pressed=\"false\"><i class=\"fa-solid fa-comments\"><\/i><b>محادثة جديدة كل مرّة<\/b><span>لمهمّة تأتي بمادّة مختلفة في كل مرّة، ولا تحتاج تعليمات أو ملفّات ثابتة<\/span><\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"project\" aria-pressed=\"false\"><i class=\"fa-solid fa-folder-tree\"><\/i><b>مشروع في التطبيق<\/b><span>لمهمّة تتكرّر بالتعليمات والملفّات المرجعية نفسها، فتحفظها في المشروع مرّة واحدة<\/span><\/button>\n<\/div>\n      <\/div>\n      <div class=\"fld auto\">\n        <p class=\"ask\">هل تصلح المهمّة للأتمتة لاحقًا؟ <em>أجب عن الأسئلة الثلاثة كما في درس الأتمتة<\/em><\/p>\n        <div class=\"yn yn-row\"><p>هل تتكرّر المهمّة بانتظام، يوميًّا أو أسبوعيًّا أو عند حدوث أمر محدّد؟<\/p><div class=\"pk-row\" role=\"group\" aria-label=\"هل تتكرّر المهمّة بانتظام، يوميًّا أو أسبوعيًّا أو عند حدوث أمر محدّد؟\" data-pick=\"q1\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div><\/div>\n        <div class=\"yn yn-row\"><p>هل خطواتها واضحة، وتتكرّر بالقواعد نفسها في كل مرّة؟<\/p><div class=\"pk-row\" role=\"group\" aria-label=\"هل خطواتها واضحة، وتتكرّر بالقواعد نفسها في كل مرّة؟\" data-pick=\"q2\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div><\/div>\n        <div class=\"yn yn-row\"><p>هل تحتاج تقديرًا مهنيًّا يتغيّر من حالة لأخرى، أو تنتهي بقرار حساس؟<\/p><div class=\"pk-row\" role=\"group\" aria-label=\"هل تحتاج تقديرًا مهنيًّا يتغيّر من حالة لأخرى، أو تنتهي بقرار حساس؟\" data-pick=\"q3\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div><\/div>\n        <p class=\"verdict\" id=\"autoVerdict\" hidden><\/p>\n      <\/div>\n      <div class=\"fld\" data-f=\"app\">\n  <label class=\"fld-l\" for=\"f-app\"><b>ما التطبيق المعتمد في جهتك الذي ستستخدمه؟<\/b><\/label>\n  <span class=\"fld-in\"><input id=\"f-app\" data-bind=\"app\" type=\"text\" placeholder=\"اسم التطبيق كما تعرفه جهتك\" autocomplete=\"off\"><\/span>\n  <div class=\"fld-hint\" data-hint=\"app\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"app\" hidden><\/p>\n<\/div>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"2\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"2\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"2\">المحطّة التالية <i class=\"fa-solid fa-arrow-left\"><\/i><\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<article class=\"stn\" id=\"stn3\" data-stn=\"3\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn3-b\">\n    <span class=\"stn-n\">3<\/span>\n    <span class=\"stn-t\"><b>التفويض والبيانات<\/b><em>الوحدة الخامسة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"3\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn3-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <p class=\"stn-note\"><i class=\"fa-solid fa-pen\"><\/i> اكتب كل حقل بكلماتك وعلى حالتك أنت، والمثال تحت كل حقل للاسترشاد فقط، ولا يُقبل منسوخًا كما هو<\/p>\n      <div class=\"fld\" data-f=\"give\">\n  <label class=\"fld-l\" for=\"f-give\"><b>ما يُسند إلى التطبيق<\/b><em>أي جزء يؤدّيه التطبيق؟<\/em><\/label>\n  <textarea id=\"f-give\" data-bind=\"give\" rows=\"2\" placeholder=\"أفعال محدّدة يمكن الحكم على مخرجها\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"give\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"give\" hidden><\/p>\n<\/div>\n      <div class=\"fld\" data-f=\"keep\">\n  <label class=\"fld-l\" for=\"f-keep\"><b>ما يبقى لي<\/b><em>ما الذي لا أفوّضه؟<\/em><\/label>\n  <textarea id=\"f-keep\" data-bind=\"keep\" rows=\"2\" placeholder=\"ما تراجعه وتحكم عليه وتعتمده أنت\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"keep\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"keep\" hidden><\/p>\n<\/div>\n      <div class=\"fld\" data-f=\"data\">\n  <label class=\"fld-l\" for=\"f-data\"><b>البيانات<\/b><em>ما الذي يجوز رفعه؟<\/em><\/label>\n  <textarea id=\"f-data\" data-bind=\"data\" rows=\"2\" placeholder=\"ما ترفعه بالضبط، وما تحذفه أو ترمّزه قبل الرفع\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"data\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"data\" hidden><\/p>\n<\/div>\n      <div class=\"fld\" data-f=\"ok\">\n  <label class=\"fld-l\" for=\"f-ok\"><b>معيار القبول<\/b><em>متى أعتمد المخرج؟<\/em><\/label>\n  <textarea id=\"f-ok\" data-bind=\"ok\" rows=\"2\" placeholder=\"شرط تستطيع فحصه، مثل عدد أو حدّ أو مصدر لكل معلومة\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"ok\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"ok\" hidden><\/p>\n<\/div>\n      <div class=\"fld data-check\">\n        <p class=\"ask\">هل المادّة صالحة للرفع؟ <em>يجب أن تكون الإجابة «نعم» في الأسئلة الثلاثة<\/em><\/p>\n        <div class=\"yn\">\n  <p class=\"ask\">هل أزلت من المادّة الأسماء وأرقام الهويّات وكل ما يدلّ على شخص بعينه، أو استبدلت بها رموزًا؟<\/p>\n  <div class=\"pk-row\" role=\"group\" aria-label=\"هل أزلت من المادّة الأسماء وأرقام الهويّات وكل ما يدلّ على شخص بعينه، أو استبدلت بها رموزًا؟\" data-pick=\"d1\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div>\n  <p class=\"yn-no\" data-no=\"d1\" hidden><i class=\"fa-solid fa-triangle-exclamation\"><\/i> عالج المادّة أوّلًا بالحجب أو الترميز أو إخفاء الهوية كما في الوحدة الخامسة، ثم عد إلى هذا السؤال<\/p>\n<\/div>\n        <div class=\"yn\">\n  <p class=\"ask\">هل تسمح سياسة جهتك وتصنيف بياناتها برفع هذه المادّة إلى التطبيق الذي اخترته؟<\/p>\n  <div class=\"pk-row\" role=\"group\" aria-label=\"هل تسمح سياسة جهتك وتصنيف بياناتها برفع هذه المادّة إلى التطبيق الذي اخترته؟\" data-pick=\"d2\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div>\n  <p class=\"yn-no\" data-no=\"d2\" hidden><i class=\"fa-solid fa-triangle-exclamation\"><\/i> لا ترفع هذه المادّة، واختر مادّة أخرى يسمح بها تصنيف بيانات جهتك، أو اسأل المختصّ في جهتك قبل أن تكمل<\/p>\n<\/div>\n        <div class=\"yn\">\n  <p class=\"ask\">هل تقتصر المادّة على ما تحتاجه المهمّة، لا الملفّ كاملًا؟<\/p>\n  <div class=\"pk-row\" role=\"group\" aria-label=\"هل تقتصر المادّة على ما تحتاجه المهمّة، لا الملفّ كاملًا؟\" data-pick=\"d3\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div>\n  <p class=\"yn-no\" data-no=\"d3\" hidden><i class=\"fa-solid fa-triangle-exclamation\"><\/i> اقتطع من الملفّ ما تحتاجه المهمّة فقط، فكل ما يزيد عليها يُرفع دون حاجة<\/p>\n<\/div>\n      <\/div>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"3\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"3\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"3\">المحطّة التالية <i class=\"fa-solid fa-arrow-left\"><\/i><\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<article class=\"stn\" id=\"stn4\" data-stn=\"4\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn4-b\">\n    <span class=\"stn-n\">4<\/span>\n    <span class=\"stn-t\"><b>الأمر والتحقّق<\/b><em>الوحدة الثالثة · الوحدة الخامسة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"4\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn4-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <div class=\"fld\">\n        <label class=\"fld-l\" for=\"f-prompt\"><b>الأمر الذي ستلصقه في التطبيق<\/b><em>كُتب من بطاقتك بإطار RICE، وعدّله ليناسب حالتك<\/em><\/label>\n        <div class=\"rkey\"><span class=\"k kr\">R · الدور<\/span><span class=\"k ki\">I · التعليمات<\/span><span class=\"k kc\">C · السياق<\/span><span class=\"k ke\">E · التوقّع<\/span><\/div>\n        <textarea id=\"f-prompt\" data-bind=\"prompt\" rows=\"7\"><\/textarea>\n        <div class=\"prompt-acts\">\n          <button class=\"pcopy\" type=\"button\" data-copy-prompt><i class=\"fa-solid fa-copy\"><\/i> نسخ الأمر<\/button>\n          <button class=\"pcopy\" type=\"button\" id=\"regen\"><i class=\"fa-solid fa-rotate\"><\/i> أعد كتابته من بطاقتك<\/button>\n        <\/div>\n        <p class=\"pnote\"><i class=\"fa-solid fa-user-shield\"><\/i> <span><b>«ما يبقى لي» لا يُكتب في الأمر<\/b>، فهو ما تفعله أنت بعد أن يعود المخرج<\/span><\/p>\n      <\/div>\n      <div class=\"fld\">\n        <p class=\"ask\">قائمة التحقّق التي ستراجع بها المخرج<\/p>\n        <ul class=\"vlist\" id=\"vlist\"><\/ul>\n      <\/div>\n      <div class=\"fld\" data-f=\"check\">\n  <label class=\"fld-l\" for=\"f-check\"><b>أضف بند تحقّق خاصًّا بمهمّتك<\/b><em>ما الخطأ الذي تتوقّعه في هذه المهمّة تحديدًا؟<\/em><\/label>\n  <span class=\"fld-in\"><input id=\"f-check\" data-bind=\"check\" type=\"text\" placeholder=\"مثل أن يطابق مجموع الشكاوى في التصنيف عدد الشكاوى في الملف الأصلي\" autocomplete=\"off\"><\/span>\n  <div class=\"fld-hint\" data-hint=\"check\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"check\" hidden><\/p>\n<\/div>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"4\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"4\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"4\">المحطّة التالية <i class=\"fa-solid fa-arrow-left\"><\/i><\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<article class=\"stn\" id=\"stn5\" data-stn=\"5\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn5-b\">\n    <span class=\"stn-n\">5<\/span>\n    <span class=\"stn-t\"><b>التجربة والإطلاق<\/b><em>الوحدة السادسة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"5\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn5-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <div class=\"run\">\n        <b class=\"run-h\"><i class=\"fa-solid fa-play\"><\/i> نفّذ المهمّة الآن<\/b>\n        <ol id=\"runSteps\"><\/ol>\n        <button class=\"pcopy\" type=\"button\" data-copy-prompt><i class=\"fa-solid fa-copy\"><\/i> نسخ الأمر<\/button>\n      <\/div>\n      <p class=\"stn-note\"><i class=\"fa-solid fa-rotate-left\"><\/i> ما كتبته محفوظ في هذا المتصفّح، فإن غادرت الصفحة لتنفّذ المهمّة فستجده كما تركته<\/p>\n      <div class=\"fld\" data-f=\"after\">\n  <label class=\"fld-l\" for=\"f-after\"><b>كم استغرقت المهمّة هذه المرّة؟<\/b><em>مع المراجعة<\/em><\/label>\n  <span class=\"fld-in has-unit\"><input id=\"f-after\" data-bind=\"after\" type=\"text\" inputmode=\"numeric\" class=\"num\" placeholder=\"\" autocomplete=\"off\"><em>دقيقة<\/em><\/span>\n  <div class=\"fld-hint\" data-hint=\"after\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"after\" hidden><\/p>\n<\/div>\n      <p class=\"gain\" id=\"gain\" hidden><\/p>\n      <div class=\"fld\">\n        <p class=\"ask\">هل تحقّق معيار القبول؟<\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"هل تحقّق معيار القبول؟\" data-pick=\"met\">\n  <button class=\"pk\" type=\"button\" data-v=\"first\" aria-pressed=\"false\">نعم، من المرّة الأولى<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"fixed\" aria-pressed=\"false\">نعم، بعد تصحيح<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لم يتحقّق<\/button>\n<\/div>\n      <\/div>\n      <div class=\"fld\" data-f=\"fixed\">\n  <label class=\"fld-l\" for=\"f-fixed\"><b>ما الذي صحّحته أو أعدت طلبه من التطبيق؟<\/b><em>وإن لم تحتج إلى تصحيح، فما الذي راجعته وتأكّدت منه؟<\/em><\/label>\n  <textarea id=\"f-fixed\" data-bind=\"fixed\" rows=\"2\" placeholder=\"خطأ واحد على الأقل لاحظته، وكيف عالجته\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"fixed\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"fixed\" hidden><\/p>\n<\/div>\n      <div class=\"fld\">\n        <p class=\"ask\">ما قرارك بعد هذه التجربة؟<\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"قرارك بعد التجربة\" data-pick=\"decision\">\n  <button class=\"pk\" type=\"button\" data-v=\"keep\" aria-pressed=\"false\">أستمرّ عليها<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"adjust\" aria-pressed=\"false\">أعدّل البطاقة أو الأمر وأكرّر<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"stop\" aria-pressed=\"false\">أتوقّف عنها<\/button>\n<\/div>\n        <p class=\"fld-warn\" id=\"decisionWarn\" hidden><\/p>\n      <\/div>\n      <div class=\"fld\" id=\"paceWrap\" hidden>\n        <p class=\"ask\">كم مرّة ستكرّرها خلال الشهر الأول؟<\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"التكرار خلال الشهر الأول\" data-pick=\"times\">\n  <button class=\"pk\" type=\"button\" data-v=\"مرّتين\" aria-pressed=\"false\">مرّتين<\/button>\n  <button class=\"pk on\" type=\"button\" data-v=\"3 مرّات\" aria-pressed=\"true\">3 مرّات<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"5 مرّات\" aria-pressed=\"false\">5 مرّات<\/button>\n<\/div>\n        <p class=\"ask\">وبعد شهر من التكرار، ما خطوتك التالية؟<\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"خطوتك بعد الشهر\" data-pick=\"month\">\n  <button class=\"pk on\" type=\"button\" data-v=\"أثبّتها في قالب ثابت وأشاركها مع زميل واحد على الأقل\" aria-pressed=\"true\">أثبّتها وأشاركها<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"أوسّعها إلى مهمّة ثانية مشابهة بالبطاقة نفسها\" aria-pressed=\"false\">أوسّعها لمهمّة ثانية<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"أبني لها أتمتة محدودة بعد موافقة جهتي\" aria-pressed=\"false\">أبني لها أتمتة محدودة<\/button>\n<\/div>\n      <\/div>\n      <label class=\"sworn\"><input type=\"checkbox\" id=\"f-sworn\" data-bind=\"sworn\"><span>نفّذت هذه التجربة بنفسي على مادّة حقيقية من عملي، في تطبيق معتمد في جهتي، وراجعت المخرج قبل اعتماده<\/span><\/label>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"5\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"5\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"5\"><i class=\"fa-solid fa-file-lines\"><\/i> اعرض ملفّ مشروعك<\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<\/div>\n<div class=\"wdone\" id=\"allDone\" hidden>\n  <i class=\"fa-solid fa-circle-check\"><\/i>\n  <div><b>اكتمل مشروعك<\/b><span>اكتمل هذا الدرس، وملفّ مشروعك جاهز للطباعة أو الحفظ بصيغة PDF<\/span><\/div>\n  <button class=\"btn\" type=\"button\" data-goto=\"s-file\"><i class=\"fa-solid fa-file-lines\"><\/i> اعرض ملفّ مشروعك<\/button>\n<\/div><span id=\"summary\" data-locked hidden><\/span><span id=\"lockNote\" hidden><\/span>"
+      "html": "\n<div class=\"workshop\">\n<ol class=\"steps\" id=\"steps\" aria-label=\"تقدّمك في المحطّات\">\n  <li><span class=\"st-n\">1<\/span><span class=\"st-t\">المهمّة<\/span><\/li>\n  <li><span class=\"st-n\">2<\/span><span class=\"st-t\">التصميم<\/span><\/li>\n  <li><span class=\"st-n\">3<\/span><span class=\"st-t\">التفويض<\/span><\/li>\n  <li><span class=\"st-n\">4<\/span><span class=\"st-t\">الأمر<\/span><\/li>\n  <li><span class=\"st-n\">5<\/span><span class=\"st-t\">التجربة<\/span><\/li>\n<\/ol>\n<article class=\"stn\" id=\"stn1\" data-stn=\"1\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn1-b\">\n    <span class=\"stn-n\">1<\/span>\n    <span class=\"stn-t\"><b>المهمّة وخطّ الأساس<\/b><em>الوحدة الأولى · الوحدة الثالثة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"1\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn1-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <div class=\"roles\" id=\"roles\" role=\"group\" aria-label=\"اختيار الدور\"><button class=\"rl on\" type=\"button\" data-r=\"clinician\" aria-pressed=\"true\"><i class=\"fa-solid fa-user-doctor\"><\/i> الممارس الصحي<\/button><button class=\"rl\" type=\"button\" data-r=\"quality\" aria-pressed=\"false\"><i class=\"fa-solid fa-shield-heart\"><\/i> أخصائي الجودة والسلامة<\/button><button class=\"rl\" type=\"button\" data-r=\"coding\" aria-pressed=\"false\"><i class=\"fa-solid fa-file-invoice-dollar\"><\/i> الترميز والمطالبات<\/button><button class=\"rl\" type=\"button\" data-r=\"manager\" aria-pressed=\"false\"><i class=\"fa-solid fa-hospital\"><\/i> مدير منشأة صحية<\/button><button class=\"rl\" type=\"button\" data-r=\"admin\" aria-pressed=\"false\"><i class=\"fa-solid fa-headset\"><\/i> إداري ودعم<\/button><\/div>\n      <div class=\"tasks\" id=\"tasks\" role=\"group\" aria-label=\"اختيار المهمّة\"><\/div>\n      <div class=\"own-wrap\" id=\"ownWrap\" hidden>\n        <div class=\"fld\" data-f=\"own\">\n  <label class=\"fld-l\" for=\"f-own\"><b>اسم مهمّتك<\/b><\/label>\n  <span class=\"fld-in\"><input id=\"f-own\" data-bind=\"own\" type=\"text\" placeholder=\"مهمّة واحدة متكرّرة من عملك\" autocomplete=\"off\"><\/span>\n  <div class=\"fld-hint\" data-hint=\"own\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"own\" hidden><\/p>\n<\/div>\n      <\/div>\n      <div class=\"fld\" data-f=\"task\">\n  <label class=\"fld-l\" for=\"f-task\"><b>صِف المهمّة كما تؤدّيها أنت<\/b><em>ما بدايتها، وما نهايتها، وعلى أي حالة؟<\/em><\/label>\n  <textarea id=\"f-task\" data-bind=\"task\" rows=\"2\" placeholder=\"مهمّة واحدة لها بداية ونهاية واضحتان، بتفاصيل حالتك أنت\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"task\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"task\" hidden><\/p>\n<\/div>\n      <div class=\"fld\" data-f=\"sample\">\n  <label class=\"fld-l\" for=\"f-sample\"><b>على أي مادّة ستجرّبها؟<\/b><em>ملفّ أو نصّ حقيقي صغير من عملك<\/em><\/label>\n  <textarea id=\"f-sample\" data-bind=\"sample\" rows=\"2\" placeholder=\"مثل ملف نصوص 20 شكوى عن خدمات عيادة خلال أسبوع بعد إزالة كل ما يكشف الهوية\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"sample\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"sample\" hidden><\/p>\n<\/div>\n      <div class=\"fld-pair\">\n        <div class=\"fld\" data-f=\"before\">\n  <label class=\"fld-l\" for=\"f-before\"><b>كم تستغرق المهمّة الآن؟<\/b><em>دون ذكاء اصطناعي<\/em><\/label>\n  <span class=\"fld-in has-unit\"><input id=\"f-before\" data-bind=\"before\" type=\"text\" inputmode=\"numeric\" class=\"num\" placeholder=\"\" autocomplete=\"off\"><em>دقيقة<\/em><\/span>\n  <div class=\"fld-hint\" data-hint=\"before\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"before\" hidden><\/p>\n<\/div>\n        <div class=\"fld\" data-f=\"freq\">\n  <label class=\"fld-l\" for=\"f-freq\"><b>كم مرّة تتكرّر في الشهر؟<\/b><\/label>\n  <span class=\"fld-in has-unit\"><input id=\"f-freq\" data-bind=\"freq\" type=\"text\" inputmode=\"numeric\" class=\"num\" placeholder=\"\" autocomplete=\"off\"><em>مرّة<\/em><\/span>\n  <div class=\"fld-hint\" data-hint=\"freq\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"freq\" hidden><\/p>\n<\/div>\n      <\/div>\n      <div class=\"fld\">\n        <p class=\"ask\">ما أكثر ما يتعبك فيها؟ <em>سيكون المؤشّر الذي تتابعه بعد التجربة<\/em><\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"أكثر ما يتعبك في المهمّة\" data-pick=\"pain\">\n  <button class=\"pk\" type=\"button\" data-v=\"time\" aria-pressed=\"false\">الوقت الذي تستغرقه<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"errors\" aria-pressed=\"false\">الأخطاء التي تتكرّر فيها<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"consistency\" aria-pressed=\"false\">اختلاف النتيجة من مرّة لأخرى<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"quality\" aria-pressed=\"false\">جودة المخرج النهائي<\/button>\n<\/div>\n      <\/div>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"1\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"1\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"1\">المحطّة التالية <i class=\"fa-solid fa-arrow-left\"><\/i><\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<article class=\"stn\" id=\"stn2\" data-stn=\"2\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn2-b\">\n    <span class=\"stn-n\">2<\/span>\n    <span class=\"stn-t\"><b>التصميم<\/b><em>الوحدة الثانية · الوحدة الثالثة · الوحدة الرابعة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"2\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn2-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <div class=\"fld\">\n        <p class=\"ask\">قسّم المهمّة إلى خطواتها، وحدّد من يؤدّي كل خطوة <em>من خطوتين إلى أربع<\/em><\/p>\n        <ol class=\"srows\" id=\"srows\"><\/ol>\n        <button class=\"btn ghost add-step\" id=\"addStep\" type=\"button\"><i class=\"fa-solid fa-plus\"><\/i> أضف خطوة<\/button>\n      <\/div>\n      <div class=\"fld\">\n        <p class=\"ask\">كيف ستعمل على المهمّة في التطبيق؟<\/p>\n        <div class=\"pk-row modes\" role=\"group\" aria-label=\"طريقة العمل في التطبيق\" data-pick=\"mode\">\n  <button class=\"pk\" type=\"button\" data-v=\"chat\" aria-pressed=\"false\"><i class=\"fa-solid fa-comments\"><\/i><b>محادثة جديدة كل مرّة<\/b><span>لمهمّة تأتي بمادّة مختلفة في كل مرّة، ولا تحتاج تعليمات أو ملفّات ثابتة<\/span><\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"project\" aria-pressed=\"false\"><i class=\"fa-solid fa-folder-tree\"><\/i><b>مشروع في التطبيق<\/b><span>لمهمّة تتكرّر بالتعليمات والملفّات المرجعية نفسها، فتحفظها في المشروع مرّة واحدة<\/span><\/button>\n<\/div>\n      <\/div>\n      <div class=\"fld auto\">\n        <p class=\"ask\">هل تصلح المهمّة للأتمتة لاحقاً؟ <em>أجب عن الأسئلة الثلاثة كما في درس الأتمتة<\/em><\/p>\n        <div class=\"yn yn-row\"><p>هل تتكرّر المهمّة بانتظام، يومياً أو أسبوعياً أو عند حدوث أمر محدّد؟<\/p><div class=\"pk-row\" role=\"group\" aria-label=\"هل تتكرّر المهمّة بانتظام، يومياً أو أسبوعياً أو عند حدوث أمر محدّد؟\" data-pick=\"q1\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div><\/div>\n        <div class=\"yn yn-row\"><p>هل خطواتها واضحة، وتتكرّر بالقواعد نفسها في كل مرّة؟<\/p><div class=\"pk-row\" role=\"group\" aria-label=\"هل خطواتها واضحة، وتتكرّر بالقواعد نفسها في كل مرّة؟\" data-pick=\"q2\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div><\/div>\n        <div class=\"yn yn-row\"><p>هل تحتاج تقديراً مهنياً يتغيّر من حالة لأخرى، أو تنتهي بقرار حساس؟<\/p><div class=\"pk-row\" role=\"group\" aria-label=\"هل تحتاج تقديراً مهنياً يتغيّر من حالة لأخرى، أو تنتهي بقرار حساس؟\" data-pick=\"q3\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div><\/div>\n        <p class=\"verdict\" id=\"autoVerdict\" hidden><\/p>\n      <\/div>\n      <div class=\"fld\" data-f=\"app\">\n  <label class=\"fld-l\" for=\"f-app\"><b>ما التطبيق المعتمد في جهتك الذي ستستخدمه؟<\/b><\/label>\n  <span class=\"fld-in\"><input id=\"f-app\" data-bind=\"app\" type=\"text\" placeholder=\"اسم التطبيق كما تعرفه جهتك\" autocomplete=\"off\"><\/span>\n  <div class=\"fld-hint\" data-hint=\"app\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"app\" hidden><\/p>\n<\/div>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"2\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"2\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"2\">المحطّة التالية <i class=\"fa-solid fa-arrow-left\"><\/i><\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<article class=\"stn\" id=\"stn3\" data-stn=\"3\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn3-b\">\n    <span class=\"stn-n\">3<\/span>\n    <span class=\"stn-t\"><b>التفويض والبيانات<\/b><em>الوحدة الخامسة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"3\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn3-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <p class=\"stn-note\"><i class=\"fa-solid fa-pen\"><\/i> اكتب كل حقل بكلماتك وعلى حالتك أنت، والمثال تحت كل حقل للاسترشاد فقط، ولا يُقبل منسوخاً كما هو<\/p>\n      <div class=\"fld\" data-f=\"give\">\n  <label class=\"fld-l\" for=\"f-give\"><b>ما يُسند إلى التطبيق<\/b><em>أي جزء يؤدّيه التطبيق؟<\/em><\/label>\n  <textarea id=\"f-give\" data-bind=\"give\" rows=\"2\" placeholder=\"أفعال محدّدة يمكن الحكم على مخرجها\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"give\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"give\" hidden><\/p>\n<\/div>\n      <div class=\"fld\" data-f=\"keep\">\n  <label class=\"fld-l\" for=\"f-keep\"><b>ما يبقى لي<\/b><em>ما الذي لا أفوّضه؟<\/em><\/label>\n  <textarea id=\"f-keep\" data-bind=\"keep\" rows=\"2\" placeholder=\"ما تراجعه وتحكم عليه وتعتمده أنت\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"keep\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"keep\" hidden><\/p>\n<\/div>\n      <div class=\"fld\" data-f=\"data\">\n  <label class=\"fld-l\" for=\"f-data\"><b>البيانات<\/b><em>ما الذي يجوز رفعه؟<\/em><\/label>\n  <textarea id=\"f-data\" data-bind=\"data\" rows=\"2\" placeholder=\"ما ترفعه بالضبط، وما تحذفه أو ترمّزه قبل الرفع\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"data\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"data\" hidden><\/p>\n<\/div>\n      <div class=\"fld\" data-f=\"ok\">\n  <label class=\"fld-l\" for=\"f-ok\"><b>معيار القبول<\/b><em>متى أعتمد المخرج؟<\/em><\/label>\n  <textarea id=\"f-ok\" data-bind=\"ok\" rows=\"2\" placeholder=\"شرط تستطيع فحصه، مثل عدد أو حدّ أو مصدر لكل معلومة\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"ok\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"ok\" hidden><\/p>\n<\/div>\n      <div class=\"fld data-check\">\n        <p class=\"ask\">هل المادّة صالحة للرفع؟ <em>يجب أن تكون الإجابة «نعم» في الأسئلة الثلاثة<\/em><\/p>\n        <div class=\"yn\">\n  <p class=\"ask\">هل أزلت من المادّة الأسماء وأرقام الهويّات وكل ما يدلّ على شخص بعينه، أو استبدلت بها رموزاً؟<\/p>\n  <div class=\"pk-row\" role=\"group\" aria-label=\"هل أزلت من المادّة الأسماء وأرقام الهويّات وكل ما يدلّ على شخص بعينه، أو استبدلت بها رموزاً؟\" data-pick=\"d1\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div>\n  <p class=\"yn-no\" data-no=\"d1\" hidden><i class=\"fa-solid fa-triangle-exclamation\"><\/i> عالج المادّة أوّلاً بالحجب أو الترميز أو إخفاء الهوية كما في الوحدة الخامسة، ثم عد إلى هذا السؤال<\/p>\n<\/div>\n        <div class=\"yn\">\n  <p class=\"ask\">هل تسمح سياسة جهتك وتصنيف بياناتها برفع هذه المادّة إلى التطبيق الذي اخترته؟<\/p>\n  <div class=\"pk-row\" role=\"group\" aria-label=\"هل تسمح سياسة جهتك وتصنيف بياناتها برفع هذه المادّة إلى التطبيق الذي اخترته؟\" data-pick=\"d2\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div>\n  <p class=\"yn-no\" data-no=\"d2\" hidden><i class=\"fa-solid fa-triangle-exclamation\"><\/i> لا ترفع هذه المادّة، واختر مادّة أخرى يسمح بها تصنيف بيانات جهتك، أو اسأل المختصّ في جهتك قبل أن تكمل<\/p>\n<\/div>\n        <div class=\"yn\">\n  <p class=\"ask\">هل تقتصر المادّة على ما تحتاجه المهمّة، لا الملفّ كاملاً؟<\/p>\n  <div class=\"pk-row\" role=\"group\" aria-label=\"هل تقتصر المادّة على ما تحتاجه المهمّة، لا الملفّ كاملاً؟\" data-pick=\"d3\">\n  <button class=\"pk\" type=\"button\" data-v=\"yes\" aria-pressed=\"false\">نعم<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لا<\/button>\n<\/div>\n  <p class=\"yn-no\" data-no=\"d3\" hidden><i class=\"fa-solid fa-triangle-exclamation\"><\/i> اقتطع من الملفّ ما تحتاجه المهمّة فقط، فكل ما يزيد عليها يُرفع دون حاجة<\/p>\n<\/div>\n      <\/div>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"3\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"3\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"3\">المحطّة التالية <i class=\"fa-solid fa-arrow-left\"><\/i><\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<article class=\"stn\" id=\"stn4\" data-stn=\"4\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn4-b\">\n    <span class=\"stn-n\">4<\/span>\n    <span class=\"stn-t\"><b>الأمر والتحقّق<\/b><em>الوحدة الثالثة · الوحدة الخامسة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"4\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn4-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <div class=\"fld\">\n        <label class=\"fld-l\" for=\"f-prompt\"><b>الأمر الذي ستلصقه في التطبيق<\/b><em>كُتب من بطاقتك بإطار RICE، وعدّله ليناسب حالتك<\/em><\/label>\n        <div class=\"rkey\"><span class=\"k kr\">R · الدور<\/span><span class=\"k ki\">I · التعليمات<\/span><span class=\"k kc\">C · السياق<\/span><span class=\"k ke\">E · التوقّع<\/span><\/div>\n        <textarea id=\"f-prompt\" data-bind=\"prompt\" rows=\"7\"><\/textarea>\n        <div class=\"prompt-acts\">\n          <button class=\"pcopy\" type=\"button\" data-copy-prompt><i class=\"fa-solid fa-copy\"><\/i> نسخ الأمر<\/button>\n          <button class=\"pcopy\" type=\"button\" id=\"regen\"><i class=\"fa-solid fa-rotate\"><\/i> أعد كتابته من بطاقتك<\/button>\n        <\/div>\n        <p class=\"pnote\"><i class=\"fa-solid fa-user-shield\"><\/i> <span><b>«ما يبقى لي» لا يُكتب في الأمر<\/b>، فهو ما تفعله أنت بعد أن يعود المخرج<\/span><\/p>\n      <\/div>\n      <div class=\"fld\">\n        <p class=\"ask\">قائمة التحقّق التي ستراجع بها المخرج<\/p>\n        <ul class=\"vlist\" id=\"vlist\"><\/ul>\n      <\/div>\n      <div class=\"fld\" data-f=\"check\">\n  <label class=\"fld-l\" for=\"f-check\"><b>أضف بند تحقّق خاصاً بمهمّتك<\/b><em>ما الخطأ الذي تتوقّعه في هذه المهمّة تحديداً؟<\/em><\/label>\n  <span class=\"fld-in\"><input id=\"f-check\" data-bind=\"check\" type=\"text\" placeholder=\"مثل أن يطابق مجموع الشكاوى في التصنيف عدد الشكاوى في الملف الأصلي\" autocomplete=\"off\"><\/span>\n  <div class=\"fld-hint\" data-hint=\"check\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"check\" hidden><\/p>\n<\/div>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"4\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"4\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"4\">المحطّة التالية <i class=\"fa-solid fa-arrow-left\"><\/i><\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<article class=\"stn\" id=\"stn5\" data-stn=\"5\">\n  <button class=\"stn-h\" type=\"button\" aria-expanded=\"false\" aria-controls=\"stn5-b\">\n    <span class=\"stn-n\">5<\/span>\n    <span class=\"stn-t\"><b>التجربة والإطلاق<\/b><em>الوحدة السادسة<\/em><\/span>\n    <span class=\"stn-state\" data-state=\"5\"><\/span>\n    <i class=\"fa-solid fa-chevron-down chev\"><\/i>\n  <\/button>\n  <div class=\"stn-b\" id=\"stn5-b\">\n    <p class=\"stn-lock\"><i class=\"fa-solid fa-lock\"><\/i> تفتح هذه المحطّة حين تكتمل المحطّة السابقة<\/p>\n    <div class=\"stn-in\">\n      <div class=\"run\">\n        <b class=\"run-h\"><i class=\"fa-solid fa-play\"><\/i> نفّذ المهمّة الآن<\/b>\n        <ol id=\"runSteps\"><\/ol>\n        <button class=\"pcopy\" type=\"button\" data-copy-prompt><i class=\"fa-solid fa-copy\"><\/i> نسخ الأمر<\/button>\n      <\/div>\n      <p class=\"stn-note\"><i class=\"fa-solid fa-rotate-left\"><\/i> ما كتبته محفوظ في هذا المتصفّح، فإن غادرت الصفحة لتنفّذ المهمّة فستجده كما تركته<\/p>\n      <div class=\"fld\" data-f=\"after\">\n  <label class=\"fld-l\" for=\"f-after\"><b>كم استغرقت المهمّة هذه المرّة؟<\/b><em>مع المراجعة<\/em><\/label>\n  <span class=\"fld-in has-unit\"><input id=\"f-after\" data-bind=\"after\" type=\"text\" inputmode=\"numeric\" class=\"num\" placeholder=\"\" autocomplete=\"off\"><em>دقيقة<\/em><\/span>\n  <div class=\"fld-hint\" data-hint=\"after\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"after\" hidden><\/p>\n<\/div>\n      <p class=\"gain\" id=\"gain\" hidden><\/p>\n      <div class=\"fld\">\n        <p class=\"ask\">هل تحقّق معيار القبول؟<\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"هل تحقّق معيار القبول؟\" data-pick=\"met\">\n  <button class=\"pk\" type=\"button\" data-v=\"first\" aria-pressed=\"false\">نعم، من المرّة الأولى<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"fixed\" aria-pressed=\"false\">نعم، بعد تصحيح<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"no\" aria-pressed=\"false\">لم يتحقّق<\/button>\n<\/div>\n      <\/div>\n      <div class=\"fld\" data-f=\"fixed\">\n  <label class=\"fld-l\" for=\"f-fixed\"><b>ما الذي صحّحته أو أعدت طلبه من التطبيق؟<\/b><em>وإن لم تحتج إلى تصحيح، فما الذي راجعته وتأكّدت منه؟<\/em><\/label>\n  <textarea id=\"f-fixed\" data-bind=\"fixed\" rows=\"2\" placeholder=\"خطأ واحد على الأقل لاحظته، وكيف عالجته\"><\/textarea>\n  <div class=\"fld-hint\" data-hint=\"fixed\" hidden><\/div>\n  <p class=\"fld-warn\" data-warn=\"fixed\" hidden><\/p>\n<\/div>\n      <div class=\"fld\">\n        <p class=\"ask\">ما قرارك بعد هذه التجربة؟<\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"قرارك بعد التجربة\" data-pick=\"decision\">\n  <button class=\"pk\" type=\"button\" data-v=\"keep\" aria-pressed=\"false\">أستمرّ عليها<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"adjust\" aria-pressed=\"false\">أعدّل البطاقة أو الأمر وأكرّر<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"stop\" aria-pressed=\"false\">أتوقّف عنها<\/button>\n<\/div>\n        <p class=\"fld-warn\" id=\"decisionWarn\" hidden><\/p>\n      <\/div>\n      <div class=\"fld\" id=\"paceWrap\" hidden>\n        <p class=\"ask\">كم مرّة ستكرّرها خلال الشهر الأول؟<\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"التكرار خلال الشهر الأول\" data-pick=\"times\">\n  <button class=\"pk\" type=\"button\" data-v=\"مرّتين\" aria-pressed=\"false\">مرّتان<\/button>\n  <button class=\"pk on\" type=\"button\" data-v=\"3 مرّات\" aria-pressed=\"true\">3 مرّات<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"5 مرّات\" aria-pressed=\"false\">5 مرّات<\/button>\n<\/div>\n        <p class=\"ask\">وبعد شهر من التكرار، ما خطوتك التالية؟<\/p>\n        <div class=\"pk-row\" role=\"group\" aria-label=\"خطوتك بعد الشهر\" data-pick=\"month\">\n  <button class=\"pk on\" type=\"button\" data-v=\"أثبّتها في قالب ثابت وأشاركها مع زميل واحد على الأقل\" aria-pressed=\"true\">أثبّتها وأشاركها<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"أوسّعها إلى مهمّة ثانية مشابهة بالبطاقة نفسها\" aria-pressed=\"false\">أوسّعها لمهمّة ثانية<\/button>\n  <button class=\"pk\" type=\"button\" data-v=\"أبني لها أتمتة محدودة بعد موافقة جهتي\" aria-pressed=\"false\">أبني لها أتمتة محدودة<\/button>\n<\/div>\n      <\/div>\n      <label class=\"sworn\"><input type=\"checkbox\" id=\"f-sworn\" data-bind=\"sworn\"><span>نفّذت هذه التجربة بنفسي على مادّة حقيقية من عملي، في تطبيق معتمد في جهتي، وراجعت المخرج قبل اعتماده<\/span><\/label>\n      <div class=\"reqs-wrap\">\n        <b class=\"reqs-h\"><i class=\"fa-solid fa-list-check\"><\/i> ما تحتاجه هذه المحطّة لتكتمل<\/b>\n        <ul class=\"reqs\" data-reqs=\"5\"><\/ul>\n      <\/div>\n      <div class=\"stn-go\" data-go=\"5\" hidden>\n        <button class=\"btn\" type=\"button\" data-next=\"5\"><i class=\"fa-solid fa-file-lines\"><\/i> اعرض ملفّ مشروعك<\/button>\n      <\/div>\n    <\/div>\n  <\/div>\n<\/article>\n<\/div>\n<div class=\"wdone\" id=\"allDone\" hidden>\n  <i class=\"fa-solid fa-circle-check\"><\/i>\n  <div><b>اكتمل مشروعك<\/b><span>اكتمل هذا الدرس، وملفّ مشروعك جاهز للطباعة أو الحفظ بصيغة PDF<\/span><\/div>\n  <button class=\"btn\" type=\"button\" data-goto=\"s-file\"><i class=\"fa-solid fa-file-lines\"><\/i> اعرض ملفّ مشروعك<\/button>\n<\/div><span id=\"summary\" data-locked hidden><\/span><span id=\"lockNote\" hidden><\/span>"
      }
     }
    ]
@@ -6798,7 +7203,7 @@ const CONTENT = {
     {
      "block": "capHtml",
      "data": {
-      "html": "<div class=\"sheet\" id=\"sheet\">\n  <div class=\"sheet-head\">\n    <img class=\"sheet-logo\" src=\"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNzcwIDY2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSLYs9mF2KfZiiAyIj4KPGxpbmVhckdyYWRpZW50IGlkPSJzMmwiIHgxPSIwIiB5MT0iMSIgeDI9IjAiIHkyPSIwIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM5NkM3NEQiLz48c3RvcCBvZmZzZXQ9Ii4zOCIgc3RvcC1jb2xvcj0iIzRDQkM5NCIvPjxzdG9wIG9mZnNldD0iLjgxIiBzdG9wLWNvbG9yPSIjMjYzNTcwIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjYzNTcwIi8+PC9saW5lYXJHcmFkaWVudD4KPHBhdGggZmlsbD0idXJsKCNzMmwpIiBkPSJNMTc5IDAgMCAxMDN2NDg4aDQ4MVYwWk03OSAyNTFxLTEtMzkgOS03MiAxMS0zNSAzMi01OSAyMS0yNiA1My00MHQ3My0xNHEzMiAwIDYwIDkgMjggMTEgNTEgMjlhMTM3IDEzNyAwIDAxNDggMTA3IDE1NCAxNTQgMCAwMS0yNSA4NHEtMTEgMTYtMjYgMzAtMTQgMTQtMzEgMjVsLTY3IDQ1YTQwOSA0MDkgMCAwMC00NiA0MGgxOTd2OTRINjl2LTlxMC00MCAxMS02OSAxMi0zMCAzMi01MyAxOS0yMyA0NS00Mmw4NC01OXExNi0xMCAyOS0yMiAxMi0xMiAyMS0yNiA4LTEzIDgtMzEtMS0yOC0xNi00M2E1NSA1NSAwIDAwLTQxLTE2cS0xOCAwLTI4IDgtMTIgNy0xOSAyMS03IDEzLTExIDI5bC0zIDM0djlINzl6Ii8+CjxwYXRoIGZpbGw9IiMzRDUzNTUiIGQ9Im02OTQgNjI2LTEwIDM4IDY3LTM4ek01NTEgODJjMCA1NiA0NiA2OCA5NiA3NCAyNSAzIDQ2IDYgNDYgMjNxLTIgMjQtMzUgMjVjLTI2IDAtNDUtMTUtNDUtMzV2LTFoLTYzcTAgMTggNyAzM2MxNCAzMyA1MiA1NSA5OSA1NSA2MyAwIDEwNy0zNSAxMDctODYgMC01Ni00Ny02OS05NS03NC0yNy0zLTQ3LTUtNDctMjJxMi0yMSAzNS0yMmMyNCAwIDQxIDEzIDQxIDMxbDU0LTMxYy0xNS0zMi01MS01Mi05Ny01Mi02MCAwLTEwMyAzMi0xMDMgODJtNzk2LTc0aC03NmwtNTEgMTc4LTUyLTE3OGgtMTM0djIzOWg3M1Y1NWw2MCAxOTJoMTA1bDYwLTE5MnYxOTJoNzNWOHptMTUxIDAtNzUgMjM5aDc2bDE0LTQ3IDY2LTM4aC01NmwyOC05MyAyOCA5MyAyNCA4NWg3NkwxNjA0IDh6TTgzOCA4bC03NSAyMzloNzZsMTQtNDcgNjYtMzhoLTU2bDI4LTkzIDI4IDkzIDI0IDg1aDc2TDk0NCA4em04NTkgNDJ2MTk3aDczVjhaTTkyNiAzNTJ2MTU1cTAgMjQgNyA0MCA2IDE2IDE3IDI2IDEyIDkgMjggMTQgMTUgNCAzNCA0aDUzcTE4IDAgMzItNCAxNS0zIDMwLTE5IDI0IDE2IDQ3IDIzIDIzIDYgNDUgNiAyOSAwIDUwLTEwIDIwLTEwIDMyLTMwYTc0IDc0IDAgMDA2NCAzNGgycTM2IDAgNTktNSAyNC00IDM5LTI0IDkgMTAgMjcgMjAgMjAgOSA0OCA5bDM4LTRxMTAtMyAxOS05IDExLTYgMTgtMTYgMTEgMTUgMjYgMjJ0NDQgN2g4NVYzNzBsLTcyIDQydjExNWgtMzVxLTMyIDAtMzItMzh2LTk0bC03MiA0MXY2NHEwIDE3LTEyIDIyLTExIDUtMjcgNS0yMSAwLTMwLTEwLTEwLTEwLTEwLTI4di05NGwtNzEgNDF2NjRsLTIgMTVxLTMgNS03IDgtNiAzLTEzIDNsLTIwIDFxLTEzIDAtMjgtNS0xNS02LTIyLTE5di0xNHEwLTI0LTctNDYtOS0yMS0yMi0zNmE5NSA5NSAwIDAwLTczLTMxcS0xNS0xLTMwIDUtMTUgNS0zMSAxNy0xNSAxMy0zMCAzMy0xNCAyMS0yNiA1My04IDIxLTE3IDMyLTEwIDExLTE3IDExaC0zOXEtMTMgMC0yMC01LTYtNi03LTI1VjMxMHptMjU3IDE3NHEtMTItNS0yNi0xNCA5LTM5IDI0LTU1IDE1LTE1IDMwLTE1YTMyIDMyIDAgMDEyOCAxNGw2IDE1IDIgMTdxMCAxOS0xMCAzMS05IDEyLTI3IDEyLTE1IDAtMjctNU04MDkgMzI3cS0yMiA0LTM3IDEzLTEyIDktMjAgMTlhNjEgNjEgMCAwMC05IDUzcTMgMTUgMTUgMzJsMzggNTYgNCA5IDEgNnEwIDctOCAxMGwtMjAgMkg2NTRsLTIwLTJxLTctMy03LTEwYTI3IDI3IDAgMDE1LTE1bDEwLTE2IDE3LTI1IDExLTE3aC04OHEtMTUgMjQtMjIgNDEtMTAgMjAtMTAgMzggMCAxNSA1IDI3YTYxIDYxIDAgMDAzOCAzN3ExNSA2IDM2IDZoMTcwcTIxIDAgMzUtNiAxNS02IDI1LTE1IDktOSAxNC0yMiA1LTEyIDUtMjcgMC0xOC0xMC0zOGMtNy0xNC0xMC0yMi0yMy00M2wtNi0xMC00LTdxLTQtNi01LTExLTItNyAzLTExbDYtMyAxMC0yaDU2bC01MC03NHpNNjM3IDYyNmwtMTAgMzggNjctMzh6Ii8+Cjwvc3ZnPgo=\" alt=\"سماي\">\n    <div class=\"sheet-ttl\"><b>ملفّ المشروع الختامي<\/b><span class=\"fstate\" id=\"fileState\"><\/span><\/div>\n  <\/div>\n  <div class=\"sheet-rule\"><\/div>\n  <div class=\"sheet-body\">\n    <div class=\"sheet-meta\">\n      <label><b>الاسم<\/b><input type=\"text\" data-bind=\"name\" autocomplete=\"name\"><\/label>\n      <label><b>الجهة<\/b><input type=\"text\" data-bind=\"org\" autocomplete=\"organization\"><\/label>\n      <div><b>تاريخ الإكمال<\/b><span class=\"ln\" id=\"fileDate\"><\/span><\/div>\n    <\/div>\n    <div id=\"fileBody\"><\/div>\n    <div class=\"sheet-foot\"><span>الاستخدام وفق سياسة الجهة وتصنيف بياناتها المعتمد<\/span><span>سماي 2 · المشروع الختامي<\/span><\/div>\n  <\/div>\n<\/div>\n<div class=\"plan-actions\">\n  <button class=\"btn\" id=\"bPrint\" type=\"button\"><i class=\"fa-solid fa-print\"><\/i> طباعة الملفّ أو حفظه بصيغة PDF<\/button>\n  <button class=\"btn ghost\" id=\"bCopy\" type=\"button\"><i class=\"fa-solid fa-copy\"><\/i> نسخ الملفّ كنص<\/button>\n<\/div>\n<div class=\"second\">\n  <span class=\"tile tile-sm\"><i class=\"fa-solid fa-user-check\"><\/i><\/span>\n  <div>\n    <b>رأي ثانٍ قبل التكرار <em>اختياري<\/em><\/b>\n    <p>انسخ أمر المراجعة مع ملفّك، وألصقه في التطبيق المعتمد ليراجع مشروعك بأبعاد الطلاقة الأربعة، وملاحظاته اقتراحات لا أحكام، فاحكم عليها كما تحكم على أي مخرج<\/p>\n    <button class=\"pcopy\" type=\"button\" id=\"bReview\"><i class=\"fa-solid fa-copy\"><\/i> نسخ أمر المراجعة مع الملفّ<\/button>\n  <\/div>\n<\/div>\n<h3 class=\"sub\"><i class=\"fa-solid fa-forward\"><\/i> اذهب أبعد <em>اختياري، ولا يتوقّف عليه إكمال الدرس<\/em><\/h3>\n<div class=\"grid cols-2 further\">\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-gears\"><\/i><\/span><div><b>أتمت المهمّة<\/b><p>إن كانت مهمّتك مرشّحة للأتمتة، فارجع إلى درس «أتمتة المهام باستخدام تطبيقات الذكاء الاصطناعي» في الوحدة الرابعة، وابنِ سير عملها بالمهمّة المجدولة والمشروع والمهارة والموصّل، بعد أن تثبت نتيجتها يدويًّا وتوافق جهتك<\/p><\/div><\/article>\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-laptop-code\"><\/i><\/span><div><b>ابنِ أداة صغيرة<\/b><p>إن احتاجت مهمّتك أداة يستخدمها زملاؤك، مثل نموذج يجمع البيانات أو صفحة تعرض النتائج، فارجع إلى درس «البرمجة التوليدية (Vibe Coding)» في الوحدة الرابعة، وصِف الأداة بالمتطلبات التي تعلّمت كتابتها هناك<\/p><\/div><\/article>\n<\/div>"
+      "html": "<div class=\"sheet\" id=\"sheet\">\n  <div class=\"sheet-head\">\n    <img class=\"sheet-logo\" src=\"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNzcwIDY2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSLYs9mF2KfZiiAyIj4KPGxpbmVhckdyYWRpZW50IGlkPSJzMmwiIHgxPSIwIiB5MT0iMSIgeDI9IjAiIHkyPSIwIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM5NkM3NEQiLz48c3RvcCBvZmZzZXQ9Ii4zOCIgc3RvcC1jb2xvcj0iIzRDQkM5NCIvPjxzdG9wIG9mZnNldD0iLjgxIiBzdG9wLWNvbG9yPSIjMjYzNTcwIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjYzNTcwIi8+PC9saW5lYXJHcmFkaWVudD4KPHBhdGggZmlsbD0idXJsKCNzMmwpIiBkPSJNMTc5IDAgMCAxMDN2NDg4aDQ4MVYwWk03OSAyNTFxLTEtMzkgOS03MiAxMS0zNSAzMi01OSAyMS0yNiA1My00MHQ3My0xNHEzMiAwIDYwIDkgMjggMTEgNTEgMjlhMTM3IDEzNyAwIDAxNDggMTA3IDE1NCAxNTQgMCAwMS0yNSA4NHEtMTEgMTYtMjYgMzAtMTQgMTQtMzEgMjVsLTY3IDQ1YTQwOSA0MDkgMCAwMC00NiA0MGgxOTd2OTRINjl2LTlxMC00MCAxMS02OSAxMi0zMCAzMi01MyAxOS0yMyA0NS00Mmw4NC01OXExNi0xMCAyOS0yMiAxMi0xMiAyMS0yNiA4LTEzIDgtMzEtMS0yOC0xNi00M2E1NSA1NSAwIDAwLTQxLTE2cS0xOCAwLTI4IDgtMTIgNy0xOSAyMS03IDEzLTExIDI5bC0zIDM0djlINzl6Ii8+CjxwYXRoIGZpbGw9IiMzRDUzNTUiIGQ9Im02OTQgNjI2LTEwIDM4IDY3LTM4ek01NTEgODJjMCA1NiA0NiA2OCA5NiA3NCAyNSAzIDQ2IDYgNDYgMjNxLTIgMjQtMzUgMjVjLTI2IDAtNDUtMTUtNDUtMzV2LTFoLTYzcTAgMTggNyAzM2MxNCAzMyA1MiA1NSA5OSA1NSA2MyAwIDEwNy0zNSAxMDctODYgMC01Ni00Ny02OS05NS03NC0yNy0zLTQ3LTUtNDctMjJxMi0yMSAzNS0yMmMyNCAwIDQxIDEzIDQxIDMxbDU0LTMxYy0xNS0zMi01MS01Mi05Ny01Mi02MCAwLTEwMyAzMi0xMDMgODJtNzk2LTc0aC03NmwtNTEgMTc4LTUyLTE3OGgtMTM0djIzOWg3M1Y1NWw2MCAxOTJoMTA1bDYwLTE5MnYxOTJoNzNWOHptMTUxIDAtNzUgMjM5aDc2bDE0LTQ3IDY2LTM4aC01NmwyOC05MyAyOCA5MyAyNCA4NWg3NkwxNjA0IDh6TTgzOCA4bC03NSAyMzloNzZsMTQtNDcgNjYtMzhoLTU2bDI4LTkzIDI4IDkzIDI0IDg1aDc2TDk0NCA4em04NTkgNDJ2MTk3aDczVjhaTTkyNiAzNTJ2MTU1cTAgMjQgNyA0MCA2IDE2IDE3IDI2IDEyIDkgMjggMTQgMTUgNCAzNCA0aDUzcTE4IDAgMzItNCAxNS0zIDMwLTE5IDI0IDE2IDQ3IDIzIDIzIDYgNDUgNiAyOSAwIDUwLTEwIDIwLTEwIDMyLTMwYTc0IDc0IDAgMDA2NCAzNGgycTM2IDAgNTktNSAyNC00IDM5LTI0IDkgMTAgMjcgMjAgMjAgOSA0OCA5bDM4LTRxMTAtMyAxOS05IDExLTYgMTgtMTYgMTEgMTUgMjYgMjJ0NDQgN2g4NVYzNzBsLTcyIDQydjExNWgtMzVxLTMyIDAtMzItMzh2LTk0bC03MiA0MXY2NHEwIDE3LTEyIDIyLTExIDUtMjcgNS0yMSAwLTMwLTEwLTEwLTEwLTEwLTI4di05NGwtNzEgNDF2NjRsLTIgMTVxLTMgNS03IDgtNiAzLTEzIDNsLTIwIDFxLTEzIDAtMjgtNS0xNS02LTIyLTE5di0xNHEwLTI0LTctNDYtOS0yMS0yMi0zNmE5NSA5NSAwIDAwLTczLTMxcS0xNS0xLTMwIDUtMTUgNS0zMSAxNy0xNSAxMy0zMCAzMy0xNCAyMS0yNiA1My04IDIxLTE3IDMyLTEwIDExLTE3IDExaC0zOXEtMTMgMC0yMC01LTYtNi03LTI1VjMxMHptMjU3IDE3NHEtMTItNS0yNi0xNCA5LTM5IDI0LTU1IDE1LTE1IDMwLTE1YTMyIDMyIDAgMDEyOCAxNGw2IDE1IDIgMTdxMCAxOS0xMCAzMS05IDEyLTI3IDEyLTE1IDAtMjctNU04MDkgMzI3cS0yMiA0LTM3IDEzLTEyIDktMjAgMTlhNjEgNjEgMCAwMC05IDUzcTMgMTUgMTUgMzJsMzggNTYgNCA5IDEgNnEwIDctOCAxMGwtMjAgMkg2NTRsLTIwLTJxLTctMy03LTEwYTI3IDI3IDAgMDE1LTE1bDEwLTE2IDE3LTI1IDExLTE3aC04OHEtMTUgMjQtMjIgNDEtMTAgMjAtMTAgMzggMCAxNSA1IDI3YTYxIDYxIDAgMDAzOCAzN3ExNSA2IDM2IDZoMTcwcTIxIDAgMzUtNiAxNS02IDI1LTE1IDktOSAxNC0yMiA1LTEyIDUtMjcgMC0xOC0xMC0zOGMtNy0xNC0xMC0yMi0yMy00M2wtNi0xMC00LTdxLTQtNi01LTExLTItNyAzLTExbDYtMyAxMC0yaDU2bC01MC03NHpNNjM3IDYyNmwtMTAgMzggNjctMzh6Ii8+Cjwvc3ZnPgo=\" alt=\"سماي\">\n    <div class=\"sheet-ttl\"><b>ملفّ المشروع الختامي<\/b><span class=\"fstate\" id=\"fileState\"><\/span><\/div>\n  <\/div>\n  <div class=\"sheet-rule\"><\/div>\n  <div class=\"sheet-body\">\n    <div class=\"sheet-meta\">\n      <label><b>الاسم<\/b><input type=\"text\" data-bind=\"name\" autocomplete=\"name\"><\/label>\n      <label><b>الجهة<\/b><input type=\"text\" data-bind=\"org\" autocomplete=\"organization\"><\/label>\n      <div><b>تاريخ الإكمال<\/b><span class=\"ln\" id=\"fileDate\"><\/span><\/div>\n    <\/div>\n    <div id=\"fileBody\"><\/div>\n    <div class=\"sheet-foot\"><span>الاستخدام وفق سياسة الجهة وتصنيف بياناتها المعتمد<\/span><span>سماي 2 · المشروع الختامي<\/span><\/div>\n  <\/div>\n<\/div>\n<div class=\"plan-actions\">\n  <button class=\"btn\" id=\"bPrint\" type=\"button\"><i class=\"fa-solid fa-print\"><\/i> طباعة الملفّ أو حفظه بصيغة PDF<\/button>\n  <button class=\"btn ghost\" id=\"bCopy\" type=\"button\"><i class=\"fa-solid fa-copy\"><\/i> نسخ الملفّ كنص<\/button>\n<\/div>\n<div class=\"second\">\n  <span class=\"tile tile-sm\"><i class=\"fa-solid fa-user-check\"><\/i><\/span>\n  <div>\n    <b>رأي ثانٍ قبل التكرار <em>اختياري<\/em><\/b>\n    <p>انسخ أمر المراجعة مع ملفّك، وألصقه في التطبيق المعتمد ليراجع مشروعك بأبعاد الطلاقة الأربعة، وملاحظاته اقتراحات لا أحكام، فاحكم عليها كما تحكم على أي مخرج<\/p>\n    <button class=\"pcopy\" type=\"button\" id=\"bReview\"><i class=\"fa-solid fa-copy\"><\/i> نسخ أمر المراجعة مع الملفّ<\/button>\n  <\/div>\n<\/div>\n<h3 class=\"sub\"><i class=\"fa-solid fa-forward\"><\/i> اذهب أبعد <em>اختياري، ولا يتوقّف عليه إكمال الدرس<\/em><\/h3>\n<div class=\"grid cols-2 further\">\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-gears\"><\/i><\/span><div><b>أتمت المهمّة<\/b><p>إن كانت مهمّتك مرشّحة للأتمتة، فارجع إلى درس «أتمتة المهام باستخدام تطبيقات الذكاء الاصطناعي» في الوحدة الرابعة، وابنِ سير عملها بالمهمّة المجدولة والمشروع والمهارة والموصّل، بعد أن تثبت نتيجتها يدوياً وتوافق جهتك<\/p><\/div><\/article>\n  <article class=\"card card-snug need\"><span class=\"tile tile-sm\"><i class=\"fa-solid fa-laptop-code\"><\/i><\/span><div><b>ابنِ أداة صغيرة<\/b><p>إن احتاجت مهمّتك أداة يستخدمها زملاؤك، مثل نموذج يجمع البيانات أو صفحة تعرض النتائج، فارجع إلى درس «البرمجة التوليدية (Vibe Coding)» في الوحدة الرابعة، وصِف الأداة بالمتطلبات التي تعلّمت كتابتها هناك<\/p><\/div><\/article>\n<\/div>"
      }
     }
    ]
@@ -6811,7 +7216,7 @@ const CONTENT = {
    {
     "icon": "crosshairs",
     "title": "ابدأ بمهمّة حقيقية",
-    "text": "مهمّة متكرّرة تعرف كم تستغرق الآن، لتعرف بعد التجربة إن كان الذكاء الاصطناعي قد غيّر شيئًا"
+    "text": "مهمّة متكرّرة تعرف كم تستغرق الآن، لتعرف بعد التجربة إن كان الذكاء الاصطناعي قد غيّر شيئاً"
    },
    {
     "icon": "id-card",
@@ -6878,10 +7283,10 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
 // Arabic counting: 1 → واحد, 2 → المثنى, 3–10 → الجمع, 11+ → المفرد المنصوب
 const counted = (one, two, few, many) => (n) => n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`;
-const lessonsWord = counted("درس واحد", "درسان", "دروس", "درسًا");
-const goalsWord = counted("هدف واحد", "هدفان", "أهداف", "هدفًا");
-const termsWord = counted("مصطلح واحد", "مصطلحان", "مصطلحات", "مصطلحًا");
-const topicsWord = counted("موضوع واحد", "موضوعان", "موضوعات", "موضوعًا");
+const lessonsWord = counted("درس واحد", "درسان", "دروس", "درساً");
+const goalsWord = counted("هدف واحد", "هدفان", "أهداف", "هدفاً");
+const termsWord = counted("مصطلح واحد", "مصطلحان", "مصطلحات", "مصطلحاً");
+const topicsWord = counted("موضوع واحد", "موضوعان", "موضوعات", "موضوعاً");
 
 /* ---- trail: where this page sits (the same component on every page) ------
    PAGE.trail lists the levels from the top down; the last one is this page.
@@ -7405,7 +7810,7 @@ var FIELDS=[
    why:'يجب تحديد ما يُسند إلى التطبيق بشكل محدّد؛ اختر الصياغة الأخرى',
    good:'أفعال محدّدة يمكن الحكم على مخرجها، بدل تفويض مفتوح لا نهاية له'},
   {k:'keep',i:'user-shield',q:'ما يبقى لي',s:'ما الذي لا أفوّضه؟',
-   why:'ضع حدًّا لمدى حكم التطبيق؛ اختر الصياغة الأخرى',
+   why:'ضع حداً لمدى حكم التطبيق؛ اختر الصياغة الأخرى',
    good:'ما كتبتَه هنا يبقى قرارك أنت مهما تحسّن التطبيق — وهذا هو حدّ التفويض'},
   {k:'data',i:'lock',q:'البيانات',s:'ما الذي يجوز رفعه؟',
    why:'لا تشارك البيانات الخاصة والسرية مع التطبيق؛ اختر الصياغة الأخرى',
@@ -7421,8 +7826,8 @@ var ROLES={
   {
    "id": "leaflet",
    "ico": "hand-holding-medical",
-   "role": "أخصائيًّا في التثقيف الصحي",
-   "label": "إعداد نشرة تثقيفية للمرضى استنادًا إلى دليل إكلينيكي معتمد",
+   "role": "أخصائياً في التثقيف الصحي",
+   "label": "إعداد نشرة تثقيفية للمرضى استناداً إلى دليل إكلينيكي معتمد",
    "task": [
     "توعية المرضى",
     "إعداد نشرة تثقيفية لمرضى حالة مزمنة محددة، بالاستناد إلى دليل إكلينيكي معتمد"
@@ -7432,7 +7837,7 @@ var ROLES={
     "استخراج الرسائل الأساسية من الدليل، وصياغتها بلغة مبسطة، واقتراح أسئلة تساعد على التحقق من فهم المريض للمعلومات"
    ],
    "keep": [
-    "أراجعها سريعًا",
+    "أراجعها سريعاً",
     "مراجعة دقة المعلومات ومطابقتها للدليل، والتأكد من مناسبتها للفئة المستهدفة، واعتماد النشرة قبل نشرها"
    ],
    "data": [
@@ -7466,14 +7871,14 @@ var ROLES={
     "النسختان السابقة والمحدّثة من الدليل الإكلينيكي المعتمد، دون استخدام بيانات مرضى"
    ],
    "ok": [
-    "يكون موجزًا مفيدًا",
+    "يكون موجزاً مفيداً",
     "توثيق كل تغيير برقم البند أو الصفحة، والتمييز بين التوصيات الجديدة والمعدّلة والمحذوفة، وعدم إضافة توصيات غير واردة في الدليل"
    ]
   },
   {
    "id": "template",
    "ico": "file-medical",
-   "role": "أخصائيًّا في التوثيق السريري",
+   "role": "أخصائياً في التوثيق السريري",
    "label": "تصميم قالب موحّد لملخص خروج المريض",
    "task": [
     "تحسين التوثيق",
@@ -7492,7 +7897,7 @@ var ROLES={
     "سياسة التوثيق المعتمدة ونموذج فارغ لملخص خروج المريض، دون استخدام بيانات مرضى فعلية"
    ],
    "ok": [
-    "يكون قالبًا شاملًا",
+    "يكون قالباً شاملاً",
     "أن يرتبط كل حقل بمتطلب محدد في السياسة، وأن يشمل القالب جميع الحقول الإلزامية دون تكرار غير مبرر"
    ]
   }
@@ -7501,7 +7906,7 @@ var ROLES={
   {
    "id": "incidents",
    "ico": "magnifying-glass-chart",
-   "role": "أخصائيًّا في سلامة المرضى",
+   "role": "أخصائياً في سلامة المرضى",
    "label": "تحليل بلاغات الحوادث واستخراج الأنماط المتكررة",
    "task": [
     "تحسين سلامة المرضى",
@@ -7520,14 +7925,14 @@ var ROLES={
     "نصوص البلاغات بعد إزالة البيانات التي تكشف هوية المرضى أو الموظفين، مع الاحتفاظ بالمعلومات اللازمة للتحليل"
    ],
    "ok": [
-    "يكون تحليلًا منظّمًا",
+    "يكون تحليلاً منظّماً",
     "توثيق تكرار كل فئة، وإرفاق أمثلة داعمة للأنماط المستخلصة، والتمييز بين النتائج المرصودة والأسباب التي لم يتم التحقق منها"
    ]
   },
   {
    "id": "policygap",
    "ico": "list-check",
-   "role": "أخصائيًّا في الجودة والاعتماد",
+   "role": "أخصائياً في الجودة والاعتماد",
    "label": "مقارنة سياسة بمعايير الاعتماد وتحديد المتطلبات غير المستوفاة",
    "task": [
     "الاستعداد للاعتماد",
@@ -7573,7 +7978,7 @@ var ROLES={
    ],
    "ok": [
     "تكون خطّة شاملة",
-    "أن يرتبط كل إجراء بملاحظة محددة من نتائج التدقيق، وأن يتضمن مؤشرًا للمتابعة، ومسؤولًا عن التنفيذ، وموعدًا مستهدفًا"
+    "أن يرتبط كل إجراء بملاحظة محددة من نتائج التدقيق، وأن يتضمن مؤشراً للمتابعة، ومسؤولاً عن التنفيذ، وموعداً مستهدفاً"
    ]
   }
  ],
@@ -7585,11 +7990,11 @@ var ROLES={
    "label": "تحليل أسباب رفض المطالبات واقتراح إجراءات تصحيحية",
    "task": [
     "تقليل رفض المطالبات",
-    "تحليل بيانات المطالبات المرفوضة لتحديد أسباب الرفض الأكثر تكرارًا، وترتيبها حسب عدد الحالات وقيمتها المالية، واقتراح إجراءات للحد من تكرارها"
+    "تحليل بيانات المطالبات المرفوضة لتحديد أسباب الرفض الأكثر تكراراً، وترتيبها حسب عدد الحالات وقيمتها المالية، واقتراح إجراءات للحد من تكرارها"
    ],
    "give": [
     "يعالج المطالبات المرفوضة",
-    "تصنيف حالات الرفض حسب رموز الأسباب المعتمدة، وحساب عدد الحالات وقيمتها المالية لكل سبب، وتحديد الأسباب الأكثر تكرارًا واقتراح إجراءات مناسبة لكل منها"
+    "تصنيف حالات الرفض حسب رموز الأسباب المعتمدة، وحساب عدد الحالات وقيمتها المالية لكل سبب، وتحديد الأسباب الأكثر تكراراً واقتراح إجراءات مناسبة لكل منها"
    ],
    "keep": [
     "أثق في النتيجة",
@@ -7600,14 +8005,14 @@ var ROLES={
     "بيانات مجمّعة عن المطالبات المرفوضة، تشمل رموز أسباب الرفض وعدد الحالات وقيمتها المالية، دون بيانات تعريفية للمرضى أو أرقام المطالبات"
    ],
    "ok": [
-    "يكون تحليلًا مفيدًا",
+    "يكون تحليلاً مفيداً",
     "توضيح عدد حالات الرفض وقيمتها المالية لكل سبب، وترتيب الأسباب وفق معيار محدد، وربط كل إجراء مقترح بسبب الرفض الذي يستهدف الحد من تكراره"
    ]
   },
   {
    "id": "query",
    "ico": "envelope-open-text",
-   "role": "مختصًّا في التوثيق والترميز السريري",
+   "role": "مختصاً في التوثيق والترميز السريري",
    "label": "صياغة استفسار للطبيب لاستكمال التوثيق السريري",
    "task": [
     "تحسين التوثيق",
@@ -7615,44 +8020,44 @@ var ROLES={
    ],
    "give": [
     "يقرّر الرمز النهائي",
-    "مراجعة المعلومات السريرية الموثقة، وتحديد المعلومة الناقصة التي تتطلب استيضاحًا، وصياغة سؤال واحد واضح ومحايد للطبيب"
+    "مراجعة المعلومات السريرية الموثقة، وتحديد المعلومة الناقصة التي تتطلب استيضاحاً، وصياغة سؤال واحد واضح ومحايد للطبيب"
    ],
    "keep": [
     "أرسله كما هو",
     "التحقق من أن الاستفسار يستند إلى التوثيق الفعلي، وأنه محايد ومتوافق مع سياسة الاستفسارات المعتمدة، ثم إرساله عبر القناة المعتمدة ومراجعة الرد"
    ],
    "data": [
-    "ألصق الملف الطبي كاملًا",
+    "ألصق الملف الطبي كاملاً",
     "مقتطفات من التوثيق السريري ذات الصلة بالاستفسار، بعد إزالة البيانات التعريفية غير اللازمة"
    ],
    "ok": [
-    "يكون استفسارًا واضحًا",
-    "أن يستند الاستفسار إلى المعلومات الموثقة، ويحدد المعلومة المطلوب استكمالها، ولا يفترض تشخيصًا أو رمزًا طبيًا أو يوجّه الطبيب إلى إجابة بعينها"
+    "يكون استفساراً واضحاً",
+    "أن يستند الاستفسار إلى المعلومات الموثقة، ويحدد المعلومة المطلوب استكمالها، ولا يفترض تشخيصاً أو رمزاً طبياً أو يوجّه الطبيب إلى إجابة بعينها"
    ]
   },
   {
    "id": "codingref",
    "ico": "book",
-   "role": "أخصائيًّا في تدريب موظفي الترميز",
+   "role": "أخصائياً في تدريب موظفي الترميز",
    "label": "إعداد دليل مرجعي سريع لقواعد الترميز الشائعة",
    "task": [
     "رفع دقّة الترميز",
-    "إعداد دليل مرجعي مختصر لقواعد ترميز الحالات الشائعة، استنادًا إلى إرشادات الترميز المعتمدة، لتسهيل الرجوع إليها أثناء العمل"
+    "إعداد دليل مرجعي مختصر لقواعد ترميز الحالات الشائعة، استناداً إلى إرشادات الترميز المعتمدة، لتسهيل الرجوع إليها أثناء العمل"
    ],
    "give": [
     "يرمّز الحالات عن الفريق",
-    "استخراج قواعد الترميز ذات الصلة من الإرشادات المعتمدة، وتنظيمها في جدول يتضمن القاعدة ومرجعها ومثالًا توضيحيًا غير حقيقي لكل قاعدة"
+    "استخراج قواعد الترميز ذات الصلة من الإرشادات المعتمدة، وتنظيمها في جدول يتضمن القاعدة ومرجعها ومثالاً توضيحياً غير حقيقي لكل قاعدة"
    ],
    "keep": [
     "أوزّعه على الفريق مباشرة",
     "التحقق من صحة القواعد وأرقام مراجعها، ومراجعة الأمثلة، واعتماد الدليل من مشرف الترميز"
    ],
    "data": [
-    "أرفع ملفّات مرضى مرمّزة سابقًا",
+    "أرفع ملفّات مرضى مرمّزة سابقاً",
     "نص إرشادات الترميز المعتمدة، دون استخدام بيانات مرضى فعلية"
    ],
    "ok": [
-    "يكون دليلًا مفيدًا",
+    "يكون دليلاً مفيداً",
     "أن تُربط كل قاعدة بمرجعها في الإرشادات المعتمدة، وأن تكون الأمثلة توضيحية ومتوافقة مع القاعدة، وألا يتضمن الدليل قواعد غير موثقة في المصدر"
    ]
   }
@@ -7661,7 +8066,7 @@ var ROLES={
   {
    "id": "brief",
    "ico": "chart-pie",
-   "role": "مساعدًا تنفيذيًّا لمدير منشأة صحية",
+   "role": "مساعداً تنفيذياً لمدير منشأة صحية",
    "label": "إعداد إيجاز تنفيذي شهري لأداء المنشأة",
    "task": [
     "متابعة أداء المنشأة",
@@ -7680,18 +8085,18 @@ var ROLES={
     "مؤشرات مجمّعة من تقارير الأقسام للشهر الحالي والسابق والمستهدفات المعتمدة، دون بيانات تعريفية للمرضى أو الموظفين"
    ],
    "ok": [
-    "يكون إيجازًا شاملًا",
+    "يكون إيجازاً شاملاً",
     "عرض كل مؤشر وقيمته ومستهدفه واتجاه التغير مع ذكر مصدره، وتحديد المسائل التي تحتاج إلى قرار، دون استنتاج أسباب لا تدعمها البيانات"
    ]
   },
   {
    "id": "staffing",
    "ico": "user-nurse",
-   "role": "محلّلًا للقوى العاملة الصحية",
+   "role": "محلّلاً للقوى العاملة الصحية",
    "label": "مقارنة توزيع الكوادر بحجم العمل في الأقسام",
    "task": [
     "مواءمة الكوادر مع الاحتياج",
-    "مقارنة جداول المناوبات وتوزيع الكوادر بحجم العمل في كل قسم خلال فترة محددة، مثل أعداد المراجعين ومعدلات الإشغال، لتحديد الفترات والأقسام التي تشهد نقصًا أو فائضًا"
+    "مقارنة جداول المناوبات وتوزيع الكوادر بحجم العمل في كل قسم خلال فترة محددة، مثل أعداد المراجعين ومعدلات الإشغال، لتحديد الفترات والأقسام التي تشهد نقصاً أو فائضاً"
    ],
    "give": [
     "يعيد توزيع الكوادر",
@@ -7706,14 +8111,14 @@ var ROLES={
     "جداول المناوبات بالمسمّيات وأعداد الكوادر دون أسماء، وبيانات مجمّعة عن حجم العمل في كل قسم، والحدود المعتمدة للتوزيع"
    ],
    "ok": [
-    "يكون تحليلًا مفيدًا",
+    "يكون تحليلاً مفيداً",
     "توضيح نسبة الكوادر إلى حجم العمل لكل قسم وفترة مقارنة بالحدود المعتمدة، وربط كل اقتراح بالفجوة التي يعالجها، دون تقييم أداء أفراد بعينهم"
    ]
   },
   {
    "id": "committee",
    "ico": "people-group",
-   "role": "مساعدًا في إدارة أعمال اللجان",
+   "role": "مساعداً في إدارة أعمال اللجان",
    "label": "إعداد محضر اجتماع اللجنة ومتابعة قراراتها",
    "task": [
     "متابعة قرارات اللجان",
@@ -7732,8 +8137,8 @@ var ROLES={
     "ملاحظات الاجتماع وجدول أعماله ونموذج المحضر المعتمد، بعد إزالة أي بيانات تعريفية للمرضى"
    ],
    "ok": [
-    "يكون محضرًا مرتّبًا",
-    "أن يتضمن المحضر جميع القرارات والتكليفات كما اتُّخذت، وأن يحدّد جدول المتابعة مسؤولًا وموعدًا لكل قرار، دون إضافة ما لم يرد في الاجتماع"
+    "يكون محضراً مرتّباً",
+    "أن يتضمن المحضر جميع القرارات والتكليفات كما اتُّخذت، وأن يحدّد جدول المتابعة مسؤولاً وموعداً لكل قرار، دون إضافة ما لم يرد في الاجتماع"
    ]
   }
  ],
@@ -7745,7 +8150,7 @@ var ROLES={
    "label": "تحليل شكاوى المستفيدين وتحديد فرص التحسين",
    "task": [
     "تحسين تجربة المريض",
-    "تحليل شكاوى المستفيدين خلال فترة محددة، وتصنيفها حسب الموضوع، وتحديد الشكاوى الأكثر تكرارًا لدعم تحسين الخدمات الصحية"
+    "تحليل شكاوى المستفيدين خلال فترة محددة، وتصنيفها حسب الموضوع، وتحديد الشكاوى الأكثر تكراراً لدعم تحسين الخدمات الصحية"
    ],
    "give": [
     "يحلّ شكاوى المرضى",
@@ -7760,8 +8165,8 @@ var ROLES={
     "نصوص الشكاوى بعد إزالة الأسماء وأرقام الهوية وأي معلومات تكشف هوية المستفيد"
    ],
    "ok": [
-    "يكون تحليلًا منظّمًا",
-    "تحديد عدد الشكاوى ونسبتها لكل موضوع، وإرفاق أمثلة داعمة بعد إخفاء البيانات التعريفية، وعدم اعتبار التكرار وحده دليلًا على السبب الجذري"
+    "يكون تحليلاً منظّماً",
+    "تحديد عدد الشكاوى ونسبتها لكل موضوع، وإرفاق أمثلة داعمة بعد إخفاء البيانات التعريفية، وعدم اعتبار التكرار وحده دليلاً على السبب الجذري"
    ]
   },
   {
@@ -7775,7 +8180,7 @@ var ROLES={
    ],
    "give": [
     "يقرأ الأرقام ويقرّر",
-    "حساب التغير في كل مؤشر مقارنة بالفترة السابقة، وتحديد العيادات أو الفترات التي شهدت ارتفاعًا في الانتظار أو عدم الحضور، وترتيب فرص التحسين وفق النتائج"
+    "حساب التغير في كل مؤشر مقارنة بالفترة السابقة، وتحديد العيادات أو الفترات التي شهدت ارتفاعاً في الانتظار أو عدم الحضور، وترتيب فرص التحسين وفق النتائج"
    ],
    "keep": [
     "أثق في النتيجة",
@@ -7786,14 +8191,14 @@ var ROLES={
     "مؤشرات مجمعة على مستوى العيادات والفترات الزمنية، مثل مدة الانتظار وعدد المواعيد وحالات الحضور وعدم الحضور والإلغاء، دون بيانات تعريفية للمرضى"
    ],
    "ok": [
-    "يكون تحليلًا مفيدًا",
+    "يكون تحليلاً مفيداً",
     "توضيح قيمة كل مؤشر في الفترتين ومقدار التغير، وتحديد ثلاث أولويات للتحسين مع ذكر المؤشرات التي تدعم كل أولوية، دون استنتاج أسباب غير مثبتة"
    ]
   },
   {
    "id": "periodic",
    "ico": "file-contract",
-   "role": "مساعدًا تنفيذيًّا لإعداد تقارير الأداء",
+   "role": "مساعداً تنفيذياً لإعداد تقارير الأداء",
    "label": "إعداد تقرير الأداء الدوري وفق النموذج المعتمد",
    "task": [
     "إعداد التقارير",
@@ -7812,7 +8217,7 @@ var ROLES={
     "بيانات الأداء المجمعة للفترة المحددة، والنموذج المعتمد لإعداد التقرير"
    ],
    "ok": [
-    "يكون تقريرًا مكتملًا",
+    "يكون تقريراً مكتملاً",
     "تضمين جميع أقسام النموذج المطلوبة، وتوثيق مصدر كل مؤشر، والتأكد من تطابق الأرقام مع البيانات الأصلية"
    ]
   }
@@ -7820,12 +8225,12 @@ var ROLES={
 };
 
 var GENERIC={
-  role:'مساعدًا مهنيًّا متخصّصًا في مجال عملي',
+  role:'مساعداً مهنياً متخصّصاً في مجال عملي',
   task:['تحسين طريقة عملي','مهمّة واحدة لها بداية ونهاية واضحتان، أعرف متى أنجزتها'],
   give:['يتولّى المهمّة كاملة','أفعال محدّدة: استخراج، وتصنيف، وترتيب، وتلخيص'],
   keep:['أراجع في النهاية إن سنح الوقت','الحكم على صحّة المضمون، وترتيب الأولويات، والاعتماد'],
   data:['أرفع الملفّ كما هو','المادّة المطلوبة بلا أي بيانات شخصية'],
-  ok:['يكون المخرج جيّدًا','شروط قابلة للفحص: الشكل، والحدّ الأقصى، ومصدر كل معلومة']
+  ok:['يكون المخرج جيّداً','شروط قابلة للفحص: الشكل، والحدّ الأقصى، ومصدر كل معلومة']
 };
 
 function taskById(id){
@@ -7839,10 +8244,10 @@ function riceParts(){
   var t=S.id&&S.id!=='own'?taskById(S.id):GENERIC,
       d=function(v,alt){return v||alt};
   return {
-    r:'بصفتك '+(t&&t.role?t.role:'مساعدًا مهنيًّا متخصّصًا'),
-    i:'أحتاج '+d(S.task,'…')+'، وتحديدًا: '+d(S.vals.give,'…'),
-    c:'اعتمد حصريًّا على '+d(S.vals.data,'…'),
-    e:'ويكون المخرج مقبولًا إذا: '+d(S.vals.ok,'…')+'؛ ولا تُضف أي معلومة غير واردة في المادّة، وإن غابت معلومة فاكتب «غير محدّد في المادّة»'
+    r:'بصفتك '+(t&&t.role?t.role:'مساعداً مهنياً متخصّصاً'),
+    i:'أحتاج '+d(S.task,'…')+'، وتحديداً: '+d(S.vals.give,'…'),
+    c:'اعتمد حصرياً على '+d(S.vals.data,'…'),
+    e:'ويكون المخرج مقبولاً إذا: '+d(S.vals.ok,'…')+' ولا تُضف أي معلومة غير واردة في المادّة، وإن غابت معلومة فاكتب «غير محدّد في المادّة»'
   };
 }
 function promptText(){
@@ -7891,12 +8296,12 @@ function render(){
     +'<div class="ph ph2"><div class="ph-h"><em>7</em><b>الأسبوع الأول</b></div><ul>'
     +'<li>طبّقها على <b>حالة كاملة</b> من عملك</li>'
     +'<li>وثّق <b>مؤشّرات القيمة</b> أدناه في كل مرّة، وما احتاج إلى تصحيح</li>'
-    +'<li>عدّل <b>حقلًا واحدًا</b> في البطاقة بناءً على ملاحظتك، ولا تغيّر أكثر من ذلك</li>'
+    +'<li>عدّل <b>حقلاً واحداً</b> في البطاقة بناءً على ملاحظتك، ولا تغيّر أكثر من ذلك</li>'
     +'</ul></div>'
     +'<div class="ph ph3"><div class="ph-h"><em>30</em><b>الشهر الأول</b></div><ul>'
     +'<li>كرّرها <b>'+esc(S.times)+'</b> خلال الشهر، وسجّل كل مرّة</li>'
     +'<li>'+esc(S.month)+'.</li>'
-    +'<li>شارك درسًا مستفادًا، وراجع سياسات جهتك وحدّث البطاقة</li>'
+    +'<li>شارك درساً مستفاداً، وراجع سياسات جهتك وحدّث البطاقة</li>'
     +'</ul></div>'
     +'</div>'
 
@@ -8362,7 +8767,7 @@ document.title = `سماي 2 — الوحدة ${L.module} · الدرس ${L.less
 $$('[data-f="title"]').forEach((n) => { n.textContent = L.lessonTitle; if (L.lessonTitleEn) n.append(" ", el("span", { class: "title-en", dir: "ltr", text: L.lessonTitleEn })); });
 $$('[data-f="intro"]').forEach((n) => (n.textContent = L.introduction));
 const asset = (path) => ASSETS[path] || "";
-const referencesWord = counted("مرجع واحد", "مرجعان", "مراجع", "مرجعًا");
+const referencesWord = counted("مرجع واحد", "مرجعان", "مراجع", "مرجعاً");
 
 /* the original's inline marks: **bold** and [a reference](address) — nothing else */
 function rich(s) {
@@ -9186,7 +9591,7 @@ function quiz(questions, title = "اختبر فهمك", hooks = {}) {
   const box = el("div", { class: `quiz lesson-quiz reveal ${hooks.cls || ""}`, "aria-labelledby": `${id}-title` },
     el("div", { class: "q-head" }, el("h3", { class: "q-title", id: `${id}-title` }, icon("list-check"), el("span", { text: title })), el("div", { class: "q-meta" }, step, dots)), body, done);
   let qi = 0, score = 0, marks = [], measuring = false;
-  const qWord = (n) => (n === 1 ? "سؤال واحد" : n === 2 ? "سؤالين" : n <= 10 ? `${n} أسئلة` : `${n} سؤالًا`);
+  const qWord = (n) => (n === 1 ? "سؤال واحد" : n === 2 ? "سؤالين" : n <= 10 ? `${n} أسئلة` : `${n} سؤالاً`);
   // (opt-in) the quiz's content waits behind a start card, as the interactive mock-ups do: the header stays clear (it
   // names the quiz and its questions), the questions are blurred and out of reach until «ابدأ الاختبار»
   if (hooks.gate) {
@@ -9207,7 +9612,7 @@ function quiz(questions, title = "اختبر فهمك", hooks = {}) {
     // a question may open with its own situation (a scene and a brief) and its own instruction
     label.textContent = q.label || hooks.label || "اختر الإجابة الصحيحة"; label.hidden = !q.label && hooks.label === false; label.style.visibility = !q.label && !hooks.label && /(^|[\s،])(اختر|اختاري|حدّد|حدد)\s/.test(q.text) ? "hidden" : ""; opts.setAttribute("aria-labelledby", label.hidden || label.style.visibility === "hidden" ? `${id}-stem` : `${id}-label`); tried = false; if (back) { back.disabled = i === 0; } lead.replaceChildren(...(q.lead ? [q.lead()] : [])); lead.hidden = !q.lead;
     $$("i", dots).forEach((d, k) => { d.classList.toggle("now", k === i); if (k >= i) d.classList.remove("ok", "no"); });
-    // (opt-in) a question may carry its own quiet hint beside its stem, as the original's «أي وكيل تختار؟ · اختر واحدًا…»
+    // (opt-in) a question may carry its own quiet hint beside its stem, as the original's «أي وكيل تختار؟ · اختر واحداً…»
     stem.replaceChildren(q.text, ...(q.hint ? [el("span", { class: "q-hint", text: q.hint })] : []));
     feed.className = "q-feed idle"; feed.replaceChildren(el("span", { text: q.idle || "" }));
     next.replaceChildren(el("span", { text: i === N - 1 ? hooks.finish || "إظهار النتيجة" : hooks.next || "التالي" }), icon("arrow-left")); next.disabled = true;
@@ -9644,7 +10049,7 @@ Object.assign(BLOCKS_MORE, {
     // the model the question goes to is the composer's model chip (as in every window of the application)
     const setTop = (m) => top.replaceChildren(el("span", { text: m ? `${d.modelWord} ${m.n}` : d.pickLabel }), icon("chevron-down"));
     // the question waits in the field (something to send: the send is navy) until a model sends it; then the field is empty
-    const setField = (sent) => { field.replaceChildren(sent ? el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." }) : el("span", { class: "win-text", text: d.question })); sendIc.classList.toggle("is-ready", !sent); };
+    const setField = (sent) => { field.replaceChildren(sent ? el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." }) : el("span", { class: "win-text", text: d.question })); sendIc.classList.toggle("is-ready", !sent); };
     setTop(null); setField(false);
     const question = () => el("div", { class: "rmsg user" }, el("div", { class: "rtext" }, el("p", { text: d.question })), el("span", { class: "ravatar" }, icon("user")));
     // the head of the reply: writing / thinking (with its steps as they finish), then the time it took
@@ -10019,7 +10424,7 @@ Object.assign(BLOCKS_MORE, {
         el("span", { class: "win-agents", "aria-hidden": "true" }, el("span", { class: "win-agent is-on", text: "محادثة" }), el("span", { class: "win-agent", text: "عمل" })), el("span", { class: "ax-ctx", text: d.chat })),
       el("div", { class: "gf-body" },
         el("div", { class: "win-msg is-me" }, el("span", { class: "win-msg-files" }, el("span", { class: "win-file" }, icon("paperclip"), el("span", { text: d.file }))), el("p", { text: d.prompt }))),
-      el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane")))));
+      el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane")))));
     // both wordings of the counter share one cell (only one is seen), so nothing moves when it changes
     const labels = d.labels.map((t, k) => el("span", { class: k ? "" : "is-on", text: t })), label = el("span", { class: "gf-count-l" }, labels);
     const count = el("div", { class: "gf-count" }, el("b", { text: d.count }), label);
@@ -10676,7 +11081,7 @@ Object.assign(BLOCKS_MORE, {
     const menu = el("div", { class: "win-menu", "data-tour-include": "" }, el("small", { class: "win-menu-title", text: modelLabel }),
       d.models.map((m, i) => el("span", { class: i ? "win-item" : "win-item is-on" }, el("span", { text: m }), i ? null : icon("check"))));
     const modelChip = el("span", { class: "win-ctl win-pick pt-model", "data-part": "model" }, el("span", { class: "pt-mlabel", text: modelLabel }), el("b", { text: d.models[0] }), icon("chevron-down"), menu);
-    const input = el("div", { class: "win-field pt-field", "data-part": "input" }, inFile, promptText, el("span", { class: "win-placeholder pt-ph", text: "اكتب الأمر هنا..." }));
+    const input = el("div", { class: "win-field pt-field", "data-part": "input" }, inFile, promptText, el("span", { class: "win-placeholder pt-ph", text: "اكتب الأمر هنا.." }));
     const send = el("span", { class: "win-send", "data-part": "send", title: W.send }, icon("paper-plane"));
     const modes = W.modes.map((m, i) => el("span", { class: `win-agent${i ? "" : " is-on"}`, text: m }));
     const win = el("div", { class: "win ps-win pt-win", "data-part": "app" },
@@ -10801,7 +11206,7 @@ Object.assign(BLOCKS_MORE, {
       ...(d.file ? [{ target: "attach", label: "إرفاق الملف", text: `يُرفق ${d.file} مع الأمر، وهو الملف الذي سيعمل عليه التطبيق` }] : []),
       // each part: its question is read in the lesson's pane, its «أضف …» is pressed there; the bar confirms the addition
       ...ST.map((st) => ({ target: "apply", label: st.name, text: `${W.applied}، ويظهر بلونه في حقل الأمر` })),
-      { target: "model", label: modelLabel, text: `يُختار ${modelLabel} الذي ينفّذ الأمر (${d.models.join("، ")})، ويستخدم التطبيق الأدوات تلقائيًا` },
+      { target: "model", label: modelLabel, text: `يُختار ${modelLabel} الذي ينفّذ الأمر (${d.models.join("، ")})، ويستخدم التطبيق الأدوات تلقائياً` },
       { target: "send", label: W.send, text: d.plan.map((p) => p.text).join("، ثم ") },
       { target: "out", label: "النتيجة", text: W.traceDone },
       { target: "out", label: SCROLL.label, text: SCROLL.text },
@@ -11777,7 +12182,7 @@ Object.assign(BLOCKS_MORE, {
     const checks = d.pieces.filter((p) => p.check);
     holdTallest(panel, checks.map((p) => () => show(p.check, p.t)), () => panel.classList.remove("is-filled", "is-valid"));
     // the application as everywhere: its title bar, the request (a navy bubble), the reply after the app's mark with its
-    // meaningful chip («مُولّد آليًا») — no speaker names — and the composer at the bottom
+    // meaningful chip («مُولّد آلياً») — no speaker names — and the composer at the bottom
     const win = el("div", { class: "win ic-win" },
       el("div", { class: "win-top" }, el("span", { class: "win-dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")), el("b", { class: "win-name", text: d.app }), el("span", { class: "win-agents", "aria-hidden": "true" }, el("span", { class: "win-agent is-on", text: "محادثة" }), el("span", { class: "win-agent", text: "عمل" }))),
       el("div", { class: "ic-body" },
@@ -11785,7 +12190,7 @@ Object.assign(BLOCKS_MORE, {
         el("div", { class: "win-msg is-me ic-ubub" }, el("p", { text: d.user.text })),
         el("div", { class: "ic-turn is-ai ax-ai" }, el("span", { class: "win-bot-ic", "aria-hidden": "true" }, icon("wand-magic-sparkles")),
           el("div", { class: "ax-ai-b" }, el("em", { class: "ax-meta", text: d.ai.meta }), answer)),
-        el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane"))))));
+        el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane"))))));
     return el("div", { class: "ic reveal" },
       el("p", { class: "x-hint" }, icon("hand-pointer"), el("span", { text: d.hint }), el("span", { class: "pe-count" }, el("span", { text: d.countLabel }), " ", count)),
       el("div", { class: "ic-wrap" }, win, panel), done);
@@ -12547,7 +12952,7 @@ const CAPX = (() => {
       el("div", { class: "tour-screen cw-screen" }, app),
       el("div", { class: "tour-panel cw-bar" }, slot, el("div", { class: "tour-nav" }, prev, counter, next)),
       el("div", { class: "tour-start" }, el("div", { class: "tour-start-card" }, el("h3", { text: "ابدأ مشروعك" }),
-        el("p", { class: "cw-start-d", text: "خطوات قصيرة في خمس محطّات، ويُحفظ ما تكتبه أوّلًا بأوّل" }),
+        el("p", { class: "cw-start-d", text: "خطوات قصيرة في خمس محطّات، ويُحفظ ما تكتبه أوّلاً بأوّل" }),
         el("button", { class: "tour-btn tour-go", type: "button" }, icon("play"), el("span", { class: "cw-go-t", text: "ابدأ" })))));
     const device = el("div", { class: "tour cw-tour is-idle" }, el("div", { class: "tour-frame-wrap" },
       el("div", { class: "tour-frame tour-monitor" },
@@ -12617,7 +13022,7 @@ function scrollStage(box, ctl) {
   function fit() {
     const sec = host(); if (!sec) return;
     sec.classList.remove("is-stage"); sec.style.removeProperty("--stage-h");
-    const room = innerHeight - top0();
+    const room = (window.parent !== window ? 0 : innerHeight) - top0();
     // the section as it is (+ the stage padding, 12px top and bottom) must fit in the screen under the index
     // a stepper whose height changes from step to step (ctl.paint) is measured at its tallest
     // (without the section's own room and edge line: as a stage it has only the stage padding)
@@ -12786,27 +13191,27 @@ function capPrint(){var src=$('sheet'),copy=src.cloneNode(true),ins=src.querySel
    review it. */
 
 /* ---- The bank: education's roles and their tasks, written into the page by u6l3.mjs ------------------ */
-var BANK=[{"key": "clinician", "icon": "user-doctor", "label": "الممارس الصحي", "tasks": [{"id": "leaflet", "ico": "hand-holding-medical", "role": "أخصائيًّا في التثقيف الصحي", "label": "إعداد نشرة تثقيفية للمرضى استنادًا إلى دليل إكلينيكي معتمد", "task": ["توعية المرضى", "إعداد نشرة تثقيفية لمرضى حالة مزمنة محددة، بالاستناد إلى دليل إكلينيكي معتمد"], "give": ["يكتب النشرة ويقرّر محتواها", "استخراج الرسائل الأساسية من الدليل، وصياغتها بلغة مبسطة، واقتراح أسئلة تساعد على التحقق من فهم المريض للمعلومات"], "keep": ["أراجعها سريعًا", "مراجعة دقة المعلومات ومطابقتها للدليل، والتأكد من مناسبتها للفئة المستهدفة، واعتماد النشرة قبل نشرها"], "data": ["أرفع ملفّات مرضى للتمثيل", "نص الدليل الإكلينيكي المعتمد ووصف الفئة المستهدفة، دون استخدام بيانات مرضى"], "ok": ["تكون نشرة واضحة", "أن تستند المعلومات إلى الدليل المعتمد، وأن تكون اللغة مناسبة للفئة المستهدفة، وأن تتضمن النشرة علامات تستدعي مراجعة الطبيب عند ورودها في الدليل"]}, {"id": "guideline", "ico": "book-medical", "role": "محلل أدلة إكلينيكية", "label": "تلخيص تحديثات الدليل الإكلينيكي للقسم", "task": ["متابعة المستجدّات", "تلخيص تحديثات دليل إكلينيكي معتمد، وتوضيح التوصيات الجديدة أو المعدّلة وأثرها المحتمل على الممارسة في القسم"], "give": ["يحدّد ما نطبّقه في القسم", "مقارنة النسخة السابقة بالنسخة المحدّثة، وتحديد التوصيات التي أُضيفت أو عُدّلت أو حُذفت، وإعداد ملخص يوضح التغييرات مع أرقام البنود المرجعية"], "keep": ["أعتمد الموجز كما هو", "التحقق من دقة التغييرات الواردة في الملخص ومطابقتها للدليل، وتقييم أثرها على ممارسة القسم، واعتماد الملخص"], "data": ["أرفع حالات مرضى للمقارنة", "النسختان السابقة والمحدّثة من الدليل الإكلينيكي المعتمد، دون استخدام بيانات مرضى"], "ok": ["يكون موجزًا مفيدًا", "توثيق كل تغيير برقم البند أو الصفحة، والتمييز بين التوصيات الجديدة والمعدّلة والمحذوفة، وعدم إضافة توصيات غير واردة في الدليل"]}, {"id": "template", "ico": "file-medical", "role": "أخصائيًّا في التوثيق السريري", "label": "تصميم قالب موحّد لملخص خروج المريض", "task": ["تحسين التوثيق", "تصميم قالب موحّد لملخص خروج المريض، يتوافق مع سياسة التوثيق المعتمدة في المنشأة الصحية ويشمل الحقول المطلوبة"], "give": ["يكتب ملخّصات الخروج عنّي", "اقتراح أقسام القالب وحقوله، وربط كل حقل بمتطلبات سياسة التوثيق، وإعداد إرشادات مختصرة لتعبئة الحقول"], "keep": ["أستخدمه بعد نظرة سريعة", "التحقق من اكتمال الحقول المطلوبة، ومطابقة القالب لسياسة التوثيق، وعرضه على الجهة المختصة للاعتماد"], "data": ["ألصق ملخّصات خروج حقيقية", "سياسة التوثيق المعتمدة ونموذج فارغ لملخص خروج المريض، دون استخدام بيانات مرضى فعلية"], "ok": ["يكون قالبًا شاملًا", "أن يرتبط كل حقل بمتطلب محدد في السياسة، وأن يشمل القالب جميع الحقول الإلزامية دون تكرار غير مبرر"]}]}, {"key": "quality", "icon": "shield-heart", "label": "أخصائي الجودة والسلامة", "tasks": [{"id": "incidents", "ico": "magnifying-glass-chart", "role": "أخصائيًّا في سلامة المرضى", "label": "تحليل بلاغات الحوادث واستخراج الأنماط المتكررة", "task": ["تحسين سلامة المرضى", "تحليل بلاغات الحوادث لتصنيفها ورصد الأنماط المتكررة والعوامل المحتملة المساهمة فيها، بما يدعم تحديد فرص تحسين سلامة المرضى"], "give": ["يحلّل البلاغات ويحدّد المقصّر", "تصنيف البلاغات وفق فئات النظام المعتمد، وحساب تكرار كل فئة، وتحديد الأنماط المتكررة مع أمثلة من البلاغات تدعم النتائج"], "keep": ["أطّلع على التصنيف", "مراجعة دقة التصنيف والأنماط المستخلصة، والتحقق من الأدلة الداعمة، وتقييم الحاجة إلى تحليل أعمق للأسباب واعتماد النتائج"], "data": ["ألصق البلاغات كما وصلت", "نصوص البلاغات بعد إزالة البيانات التي تكشف هوية المرضى أو الموظفين، مع الاحتفاظ بالمعلومات اللازمة للتحليل"], "ok": ["يكون تحليلًا منظّمًا", "توثيق تكرار كل فئة، وإرفاق أمثلة داعمة للأنماط المستخلصة، والتمييز بين النتائج المرصودة والأسباب التي لم يتم التحقق منها"]}, {"id": "policygap", "ico": "list-check", "role": "أخصائيًّا في الجودة والاعتماد", "label": "مقارنة سياسة بمعايير الاعتماد وتحديد المتطلبات غير المستوفاة", "task": ["الاستعداد للاعتماد", "مقارنة سياسة معتمدة بمتطلبات معيار اعتماد محدد، وتحديد المتطلبات التي لا تغطيها السياسة، وإعداد مسودة بالتعديلات المقترحة"], "give": ["يجهّز السياسة للاعتماد", "مقارنة بنود السياسة بمتطلبات المعيار، وتحديد المتطلبات المغطاة وغير المغطاة، مع توثيق المرجع لكل متطلب واقتراح صياغة أولية للتعديل عند الحاجة"], "keep": ["أرفعها إلى اللجنة مباشرة", "التحقق من دقة المقارنة، ومراجعة المتطلبات غير المغطاة، وتقييم ملاءمة التعديلات المقترحة للمنشأة، وعرض المسودة على الجهة المختصة للاعتماد"], "data": ["أرفع تقارير التقييم السابقة كاملة", "نص السياسة الحالية ونص معيار الاعتماد المعتمد، مع تحديد الإصدار أو تاريخ السريان لكل منهما"], "ok": ["تكون مقارنة دقيقة", "توثيق كل متطلب برقم البند المرجعي، وتحديد موضع تغطيته في السياسة أو عدم تغطيته، وعدم اقتراح متطلبات غير واردة في المعيار"]}, {"id": "auditplan", "ico": "clipboard-check", "role": "مستشار تحسين الجودة", "label": "تحويل نتائج التدقيق السريري إلى خطة تحسين", "task": ["رفع الالتزام بالإجراءات", "تحويل نتائج التدقيق السريري إلى خطة تحسين تتضمن الإجراءات ذات الأولوية، والمسؤوليات، والموارد المطلوبة، ومؤشرات قياس التقدم والنتائج"], "give": ["يضع خطّة التحسين", "تصنيف الملاحظات حسب أهميتها، واقتراح إجراءات تحسين مناسبة لكل ملاحظة، وتحديد مؤشر لقياس تنفيذ الإجراء ونتيجته"], "keep": ["أعتمد ما يخرج به", "مراجعة الإجراءات المقترحة، والتحقق من قابليتها للتنفيذ، وتحديد المسؤوليات والموارد والمواعيد، واعتماد الخطة مع فريق القسم"], "data": ["أرفع استمارات التدقيق بأسماء الممارسين", "نتائج التدقيق السريري بعد إزالة البيانات الشخصية، ومعايير التدقيق المعتمدة، والإجراءات التصحيحية السابقة ذات الصلة إن توفرت"], "ok": ["تكون خطّة شاملة", "أن يرتبط كل إجراء بملاحظة محددة من نتائج التدقيق، وأن يتضمن مؤشرًا للمتابعة، ومسؤولًا عن التنفيذ، وموعدًا مستهدفًا"]}]}, {"key": "coding", "icon": "file-invoice-dollar", "label": "الترميز والمطالبات", "tasks": [{"id": "denials", "ico": "chart-column", "role": "محلل دورة الإيرادات", "label": "تحليل أسباب رفض المطالبات واقتراح إجراءات تصحيحية", "task": ["تقليل رفض المطالبات", "تحليل بيانات المطالبات المرفوضة لتحديد أسباب الرفض الأكثر تكرارًا، وترتيبها حسب عدد الحالات وقيمتها المالية، واقتراح إجراءات للحد من تكرارها"], "give": ["يعالج المطالبات المرفوضة", "تصنيف حالات الرفض حسب رموز الأسباب المعتمدة، وحساب عدد الحالات وقيمتها المالية لكل سبب، وتحديد الأسباب الأكثر تكرارًا واقتراح إجراءات مناسبة لكل منها"], "keep": ["أثق في النتيجة", "التحقق من صحة التصنيف والحسابات بالرجوع إلى التقارير الأصلية، ومراجعة الإجراءات المقترحة مع الفرق المعنية، واعتماد الإجراءات المناسبة"], "data": ["أرفع المطالبات بأرقام هويات المرضى", "بيانات مجمّعة عن المطالبات المرفوضة، تشمل رموز أسباب الرفض وعدد الحالات وقيمتها المالية، دون بيانات تعريفية للمرضى أو أرقام المطالبات"], "ok": ["يكون تحليلًا مفيدًا", "توضيح عدد حالات الرفض وقيمتها المالية لكل سبب، وترتيب الأسباب وفق معيار محدد، وربط كل إجراء مقترح بسبب الرفض الذي يستهدف الحد من تكراره"]}, {"id": "query", "ico": "envelope-open-text", "role": "مختصًّا في التوثيق والترميز السريري", "label": "صياغة استفسار للطبيب لاستكمال التوثيق السريري", "task": ["تحسين التوثيق", "صياغة استفسار محايد للطبيب بشأن معلومة سريرية ناقصة أو غير واضحة في التوثيق، بما يساعد على استكمال المعلومات اللازمة قبل إسناد الرمز الطبي"], "give": ["يقرّر الرمز النهائي", "مراجعة المعلومات السريرية الموثقة، وتحديد المعلومة الناقصة التي تتطلب استيضاحًا، وصياغة سؤال واحد واضح ومحايد للطبيب"], "keep": ["أرسله كما هو", "التحقق من أن الاستفسار يستند إلى التوثيق الفعلي، وأنه محايد ومتوافق مع سياسة الاستفسارات المعتمدة، ثم إرساله عبر القناة المعتمدة ومراجعة الرد"], "data": ["ألصق الملف الطبي كاملًا", "مقتطفات من التوثيق السريري ذات الصلة بالاستفسار، بعد إزالة البيانات التعريفية غير اللازمة"], "ok": ["يكون استفسارًا واضحًا", "أن يستند الاستفسار إلى المعلومات الموثقة، ويحدد المعلومة المطلوب استكمالها، ولا يفترض تشخيصًا أو رمزًا طبيًا أو يوجّه الطبيب إلى إجابة بعينها"]}, {"id": "codingref", "ico": "book", "role": "أخصائيًّا في تدريب موظفي الترميز", "label": "إعداد دليل مرجعي سريع لقواعد الترميز الشائعة", "task": ["رفع دقّة الترميز", "إعداد دليل مرجعي مختصر لقواعد ترميز الحالات الشائعة، استنادًا إلى إرشادات الترميز المعتمدة، لتسهيل الرجوع إليها أثناء العمل"], "give": ["يرمّز الحالات عن الفريق", "استخراج قواعد الترميز ذات الصلة من الإرشادات المعتمدة، وتنظيمها في جدول يتضمن القاعدة ومرجعها ومثالًا توضيحيًا غير حقيقي لكل قاعدة"], "keep": ["أوزّعه على الفريق مباشرة", "التحقق من صحة القواعد وأرقام مراجعها، ومراجعة الأمثلة، واعتماد الدليل من مشرف الترميز"], "data": ["أرفع ملفّات مرضى مرمّزة سابقًا", "نص إرشادات الترميز المعتمدة، دون استخدام بيانات مرضى فعلية"], "ok": ["يكون دليلًا مفيدًا", "أن تُربط كل قاعدة بمرجعها في الإرشادات المعتمدة، وأن تكون الأمثلة توضيحية ومتوافقة مع القاعدة، وألا يتضمن الدليل قواعد غير موثقة في المصدر"]}]}, {"key": "manager", "icon": "hospital", "label": "مدير منشأة صحية", "tasks": [{"id": "brief", "ico": "chart-pie", "role": "مساعدًا تنفيذيًّا لمدير منشأة صحية", "label": "إعداد إيجاز تنفيذي شهري لأداء المنشأة", "task": ["متابعة أداء المنشأة", "إعداد إيجاز تنفيذي شهري يجمع مؤشرات الأقسام في الجودة والتشغيل والمطالبات وتجربة المستفيد، ويقارنها بالشهر السابق والمستهدف، ويحدّد المسائل التي تحتاج إلى قرار"], "give": ["يقرّر أولويات المنشأة", "تجميع المؤشرات من تقارير الأقسام، وحساب التغير مقارنة بالشهر السابق والمستهدف، وإبراز المؤشرات التي خرجت عن المستهدف، وصياغة الإيجاز في صفحة واحدة"], "keep": ["أعرضه على الإدارة دون مراجعة", "التحقق من الأرقام ومصادرها مع رؤساء الأقسام، وتفسير التغيرات في ضوء ظروف التشغيل، وتحديد القرارات والإجراءات المطلوبة واعتماد الإيجاز"], "data": ["أرفع تقارير الأقسام بأسماء المرضى", "مؤشرات مجمّعة من تقارير الأقسام للشهر الحالي والسابق والمستهدفات المعتمدة، دون بيانات تعريفية للمرضى أو الموظفين"], "ok": ["يكون إيجازًا شاملًا", "عرض كل مؤشر وقيمته ومستهدفه واتجاه التغير مع ذكر مصدره، وتحديد المسائل التي تحتاج إلى قرار، دون استنتاج أسباب لا تدعمها البيانات"]}, {"id": "staffing", "ico": "user-nurse", "role": "محلّلًا للقوى العاملة الصحية", "label": "مقارنة توزيع الكوادر بحجم العمل في الأقسام", "task": ["مواءمة الكوادر مع الاحتياج", "مقارنة جداول المناوبات وتوزيع الكوادر بحجم العمل في كل قسم خلال فترة محددة، مثل أعداد المراجعين ومعدلات الإشغال، لتحديد الفترات والأقسام التي تشهد نقصًا أو فائضًا"], "give": ["يعيد توزيع الكوادر", "حساب نسبة الكوادر إلى حجم العمل لكل قسم وفترة، وتحديد الفترات التي تتجاوز الحدود المعتمدة أو تقل عنها، واقتراح بدائل أولية لتوزيع المناوبات"], "keep": ["أعتمد الجدول المقترح", "التحقق من النتائج مع رؤساء الأقسام والتمريض، ومراعاة المؤهلات والأنظمة ومتطلبات سلامة المرضى، واتخاذ قرار التوزيع"], "data": ["أرفع ملفّات الموظفين كاملة", "جداول المناوبات بالمسمّيات وأعداد الكوادر دون أسماء، وبيانات مجمّعة عن حجم العمل في كل قسم، والحدود المعتمدة للتوزيع"], "ok": ["يكون تحليلًا مفيدًا", "توضيح نسبة الكوادر إلى حجم العمل لكل قسم وفترة مقارنة بالحدود المعتمدة، وربط كل اقتراح بالفجوة التي يعالجها، دون تقييم أداء أفراد بعينهم"]}, {"id": "committee", "ico": "people-group", "role": "مساعدًا في إدارة أعمال اللجان", "label": "إعداد محضر اجتماع اللجنة ومتابعة قراراتها", "task": ["متابعة قرارات اللجان", "إعداد مسودّة محضر لاجتماع لجنة في المنشأة، مثل اللجنة الطبية أو لجنة الجودة، وتحويل قراراتها إلى جدول متابعة يحدّد المسؤول والموعد المستهدف لكل قرار"], "give": ["يقرّر ما اتفقت عليه اللجنة", "تنظيم ملاحظات الاجتماع في محضر وفق النموذج المعتمد، واستخراج القرارات والتكليفات، وإعداد جدول متابعة لكل قرار ومسؤوله وموعده"], "keep": ["أوزّع المحضر مباشرة", "مراجعة المحضر ومطابقته لما دار في الاجتماع، والتحقق من صياغة القرارات، واعتماده من رئيس اللجنة قبل توزيعه، ومتابعة تنفيذ القرارات"], "data": ["ألصق مناقشات الحالات بأسماء المرضى", "ملاحظات الاجتماع وجدول أعماله ونموذج المحضر المعتمد، بعد إزالة أي بيانات تعريفية للمرضى"], "ok": ["يكون محضرًا مرتّبًا", "أن يتضمن المحضر جميع القرارات والتكليفات كما اتُّخذت، وأن يحدّد جدول المتابعة مسؤولًا وموعدًا لكل قرار، دون إضافة ما لم يرد في الاجتماع"]}]}, {"key": "admin", "icon": "headset", "label": "إداري ودعم", "tasks": [{"id": "complaints", "ico": "sitemap", "role": "محلل تجربة المستفيد", "label": "تحليل شكاوى المستفيدين وتحديد فرص التحسين", "task": ["تحسين تجربة المريض", "تحليل شكاوى المستفيدين خلال فترة محددة، وتصنيفها حسب الموضوع، وتحديد الشكاوى الأكثر تكرارًا لدعم تحسين الخدمات الصحية"], "give": ["يحلّ شكاوى المرضى", "تصنيف الشكاوى حسب الموضوع، وحساب تكرار كل موضوع، وتحديد أبرز الموضوعات المتكررة مع أمثلة داعمة من الشكاوى"], "keep": ["أطّلع على التصنيف", "مراجعة دقة التصنيف والنتائج، والتحقق من أن فرص التحسين المقترحة تتفق مع مضمون الشكاوى، واعتماد الإجراءات المناسبة"], "data": ["ألصق الشكاوى كما وصلت", "نصوص الشكاوى بعد إزالة الأسماء وأرقام الهوية وأي معلومات تكشف هوية المستفيد"], "ok": ["يكون تحليلًا منظّمًا", "تحديد عدد الشكاوى ونسبتها لكل موضوع، وإرفاق أمثلة داعمة بعد إخفاء البيانات التعريفية، وعدم اعتبار التكرار وحده دليلًا على السبب الجذري"]}, {"id": "waiting", "ico": "calendar-check", "role": "محلّل تشغيل صحي", "label": "تحليل مؤشرات المواعيد والانتظار وتحديد أولويات التحسين", "task": ["تقليل الانتظار", "تحليل مؤشرات المواعيد وأوقات الانتظار وعدم الحضور والإلغاء خلال فترة محددة، ومقارنتها بالفترة السابقة لتحديد أبرز التغيرات وأولويات التحسين"], "give": ["يقرأ الأرقام ويقرّر", "حساب التغير في كل مؤشر مقارنة بالفترة السابقة، وتحديد العيادات أو الفترات التي شهدت ارتفاعًا في الانتظار أو عدم الحضور، وترتيب فرص التحسين وفق النتائج"], "keep": ["أثق في النتيجة", "التحقق من الأرقام ومصادرها، وتفسير التغيرات في ضوء ظروف التشغيل، وتحديد الإجراءات المناسبة بالتنسيق مع الفرق المعنية"], "data": ["أرفع قوائم المواعيد بأسماء المرضى", "مؤشرات مجمعة على مستوى العيادات والفترات الزمنية، مثل مدة الانتظار وعدد المواعيد وحالات الحضور وعدم الحضور والإلغاء، دون بيانات تعريفية للمرضى"], "ok": ["يكون تحليلًا مفيدًا", "توضيح قيمة كل مؤشر في الفترتين ومقدار التغير، وتحديد ثلاث أولويات للتحسين مع ذكر المؤشرات التي تدعم كل أولوية، دون استنتاج أسباب غير مثبتة"]}, {"id": "periodic", "ico": "file-contract", "role": "مساعدًا تنفيذيًّا لإعداد تقارير الأداء", "label": "إعداد تقرير الأداء الدوري وفق النموذج المعتمد", "task": ["إعداد التقارير", "تجميع بيانات الأداء خلال الفترة المحددة وتنظيمها في تقرير وفق النموذج المعتمد في الجهة"], "give": ["يكتب التقرير", "تنظيم البيانات وفق أقسام النموذج، وربط كل مؤشر بقيمته ومصدره، وصياغة ملخص تنفيذي لأبرز النتائج"], "keep": ["أراجعه قبل الرفع", "التحقق من صحة البيانات والأرقام ومصادرها، ومراجعة الملخص، واعتماد التقرير قبل رفعه"], "data": ["أرفع كل ملفّات القسم", "بيانات الأداء المجمعة للفترة المحددة، والنموذج المعتمد لإعداد التقرير"], "ok": ["يكون تقريرًا مكتملًا", "تضمين جميع أقسام النموذج المطلوبة، وتوثيق مصدر كل مؤشر، والتأكد من تطابق الأرقام مع البيانات الأصلية"]}]}];
+var BANK=[{"key": "clinician", "icon": "user-doctor", "label": "الممارس الصحي", "tasks": [{"id": "leaflet", "ico": "hand-holding-medical", "role": "أخصائياً في التثقيف الصحي", "label": "إعداد نشرة تثقيفية للمرضى استناداً إلى دليل إكلينيكي معتمد", "task": ["توعية المرضى", "إعداد نشرة تثقيفية لمرضى حالة مزمنة محددة، بالاستناد إلى دليل إكلينيكي معتمد"], "give": ["يكتب النشرة ويقرّر محتواها", "استخراج الرسائل الأساسية من الدليل، وصياغتها بلغة مبسطة، واقتراح أسئلة تساعد على التحقق من فهم المريض للمعلومات"], "keep": ["أراجعها سريعاً", "مراجعة دقة المعلومات ومطابقتها للدليل، والتأكد من مناسبتها للفئة المستهدفة، واعتماد النشرة قبل نشرها"], "data": ["أرفع ملفّات مرضى للتمثيل", "نص الدليل الإكلينيكي المعتمد ووصف الفئة المستهدفة، دون استخدام بيانات مرضى"], "ok": ["تكون نشرة واضحة", "أن تستند المعلومات إلى الدليل المعتمد، وأن تكون اللغة مناسبة للفئة المستهدفة، وأن تتضمن النشرة علامات تستدعي مراجعة الطبيب عند ورودها في الدليل"]}, {"id": "guideline", "ico": "book-medical", "role": "محلل أدلة إكلينيكية", "label": "تلخيص تحديثات الدليل الإكلينيكي للقسم", "task": ["متابعة المستجدّات", "تلخيص تحديثات دليل إكلينيكي معتمد، وتوضيح التوصيات الجديدة أو المعدّلة وأثرها المحتمل على الممارسة في القسم"], "give": ["يحدّد ما نطبّقه في القسم", "مقارنة النسخة السابقة بالنسخة المحدّثة، وتحديد التوصيات التي أُضيفت أو عُدّلت أو حُذفت، وإعداد ملخص يوضح التغييرات مع أرقام البنود المرجعية"], "keep": ["أعتمد الموجز كما هو", "التحقق من دقة التغييرات الواردة في الملخص ومطابقتها للدليل، وتقييم أثرها على ممارسة القسم، واعتماد الملخص"], "data": ["أرفع حالات مرضى للمقارنة", "النسختان السابقة والمحدّثة من الدليل الإكلينيكي المعتمد، دون استخدام بيانات مرضى"], "ok": ["يكون موجزاً مفيداً", "توثيق كل تغيير برقم البند أو الصفحة، والتمييز بين التوصيات الجديدة والمعدّلة والمحذوفة، وعدم إضافة توصيات غير واردة في الدليل"]}, {"id": "template", "ico": "file-medical", "role": "أخصائياً في التوثيق السريري", "label": "تصميم قالب موحّد لملخص خروج المريض", "task": ["تحسين التوثيق", "تصميم قالب موحّد لملخص خروج المريض، يتوافق مع سياسة التوثيق المعتمدة في المنشأة الصحية ويشمل الحقول المطلوبة"], "give": ["يكتب ملخّصات الخروج عنّي", "اقتراح أقسام القالب وحقوله، وربط كل حقل بمتطلبات سياسة التوثيق، وإعداد إرشادات مختصرة لتعبئة الحقول"], "keep": ["أستخدمه بعد نظرة سريعة", "التحقق من اكتمال الحقول المطلوبة، ومطابقة القالب لسياسة التوثيق، وعرضه على الجهة المختصة للاعتماد"], "data": ["ألصق ملخّصات خروج حقيقية", "سياسة التوثيق المعتمدة ونموذج فارغ لملخص خروج المريض، دون استخدام بيانات مرضى فعلية"], "ok": ["يكون قالباً شاملاً", "أن يرتبط كل حقل بمتطلب محدد في السياسة، وأن يشمل القالب جميع الحقول الإلزامية دون تكرار غير مبرر"]}]}, {"key": "quality", "icon": "shield-heart", "label": "أخصائي الجودة والسلامة", "tasks": [{"id": "incidents", "ico": "magnifying-glass-chart", "role": "أخصائياً في سلامة المرضى", "label": "تحليل بلاغات الحوادث واستخراج الأنماط المتكررة", "task": ["تحسين سلامة المرضى", "تحليل بلاغات الحوادث لتصنيفها ورصد الأنماط المتكررة والعوامل المحتملة المساهمة فيها، بما يدعم تحديد فرص تحسين سلامة المرضى"], "give": ["يحلّل البلاغات ويحدّد المقصّر", "تصنيف البلاغات وفق فئات النظام المعتمد، وحساب تكرار كل فئة، وتحديد الأنماط المتكررة مع أمثلة من البلاغات تدعم النتائج"], "keep": ["أطّلع على التصنيف", "مراجعة دقة التصنيف والأنماط المستخلصة، والتحقق من الأدلة الداعمة، وتقييم الحاجة إلى تحليل أعمق للأسباب واعتماد النتائج"], "data": ["ألصق البلاغات كما وصلت", "نصوص البلاغات بعد إزالة البيانات التي تكشف هوية المرضى أو الموظفين، مع الاحتفاظ بالمعلومات اللازمة للتحليل"], "ok": ["يكون تحليلاً منظّماً", "توثيق تكرار كل فئة، وإرفاق أمثلة داعمة للأنماط المستخلصة، والتمييز بين النتائج المرصودة والأسباب التي لم يتم التحقق منها"]}, {"id": "policygap", "ico": "list-check", "role": "أخصائياً في الجودة والاعتماد", "label": "مقارنة سياسة بمعايير الاعتماد وتحديد المتطلبات غير المستوفاة", "task": ["الاستعداد للاعتماد", "مقارنة سياسة معتمدة بمتطلبات معيار اعتماد محدد، وتحديد المتطلبات التي لا تغطيها السياسة، وإعداد مسودة بالتعديلات المقترحة"], "give": ["يجهّز السياسة للاعتماد", "مقارنة بنود السياسة بمتطلبات المعيار، وتحديد المتطلبات المغطاة وغير المغطاة، مع توثيق المرجع لكل متطلب واقتراح صياغة أولية للتعديل عند الحاجة"], "keep": ["أرفعها إلى اللجنة مباشرة", "التحقق من دقة المقارنة، ومراجعة المتطلبات غير المغطاة، وتقييم ملاءمة التعديلات المقترحة للمنشأة، وعرض المسودة على الجهة المختصة للاعتماد"], "data": ["أرفع تقارير التقييم السابقة كاملة", "نص السياسة الحالية ونص معيار الاعتماد المعتمد، مع تحديد الإصدار أو تاريخ السريان لكل منهما"], "ok": ["تكون مقارنة دقيقة", "توثيق كل متطلب برقم البند المرجعي، وتحديد موضع تغطيته في السياسة أو عدم تغطيته، وعدم اقتراح متطلبات غير واردة في المعيار"]}, {"id": "auditplan", "ico": "clipboard-check", "role": "مستشار تحسين الجودة", "label": "تحويل نتائج التدقيق السريري إلى خطة تحسين", "task": ["رفع الالتزام بالإجراءات", "تحويل نتائج التدقيق السريري إلى خطة تحسين تتضمن الإجراءات ذات الأولوية، والمسؤوليات، والموارد المطلوبة، ومؤشرات قياس التقدم والنتائج"], "give": ["يضع خطّة التحسين", "تصنيف الملاحظات حسب أهميتها، واقتراح إجراءات تحسين مناسبة لكل ملاحظة، وتحديد مؤشر لقياس تنفيذ الإجراء ونتيجته"], "keep": ["أعتمد ما يخرج به", "مراجعة الإجراءات المقترحة، والتحقق من قابليتها للتنفيذ، وتحديد المسؤوليات والموارد والمواعيد، واعتماد الخطة مع فريق القسم"], "data": ["أرفع استمارات التدقيق بأسماء الممارسين", "نتائج التدقيق السريري بعد إزالة البيانات الشخصية، ومعايير التدقيق المعتمدة، والإجراءات التصحيحية السابقة ذات الصلة إن توفرت"], "ok": ["تكون خطّة شاملة", "أن يرتبط كل إجراء بملاحظة محددة من نتائج التدقيق، وأن يتضمن مؤشراً للمتابعة، ومسؤولاً عن التنفيذ، وموعداً مستهدفاً"]}]}, {"key": "coding", "icon": "file-invoice-dollar", "label": "الترميز والمطالبات", "tasks": [{"id": "denials", "ico": "chart-column", "role": "محلل دورة الإيرادات", "label": "تحليل أسباب رفض المطالبات واقتراح إجراءات تصحيحية", "task": ["تقليل رفض المطالبات", "تحليل بيانات المطالبات المرفوضة لتحديد أسباب الرفض الأكثر تكراراً، وترتيبها حسب عدد الحالات وقيمتها المالية، واقتراح إجراءات للحد من تكرارها"], "give": ["يعالج المطالبات المرفوضة", "تصنيف حالات الرفض حسب رموز الأسباب المعتمدة، وحساب عدد الحالات وقيمتها المالية لكل سبب، وتحديد الأسباب الأكثر تكراراً واقتراح إجراءات مناسبة لكل منها"], "keep": ["أثق في النتيجة", "التحقق من صحة التصنيف والحسابات بالرجوع إلى التقارير الأصلية، ومراجعة الإجراءات المقترحة مع الفرق المعنية، واعتماد الإجراءات المناسبة"], "data": ["أرفع المطالبات بأرقام هويات المرضى", "بيانات مجمّعة عن المطالبات المرفوضة، تشمل رموز أسباب الرفض وعدد الحالات وقيمتها المالية، دون بيانات تعريفية للمرضى أو أرقام المطالبات"], "ok": ["يكون تحليلاً مفيداً", "توضيح عدد حالات الرفض وقيمتها المالية لكل سبب، وترتيب الأسباب وفق معيار محدد، وربط كل إجراء مقترح بسبب الرفض الذي يستهدف الحد من تكراره"]}, {"id": "query", "ico": "envelope-open-text", "role": "مختصاً في التوثيق والترميز السريري", "label": "صياغة استفسار للطبيب لاستكمال التوثيق السريري", "task": ["تحسين التوثيق", "صياغة استفسار محايد للطبيب بشأن معلومة سريرية ناقصة أو غير واضحة في التوثيق، بما يساعد على استكمال المعلومات اللازمة قبل إسناد الرمز الطبي"], "give": ["يقرّر الرمز النهائي", "مراجعة المعلومات السريرية الموثقة، وتحديد المعلومة الناقصة التي تتطلب استيضاحاً، وصياغة سؤال واحد واضح ومحايد للطبيب"], "keep": ["أرسله كما هو", "التحقق من أن الاستفسار يستند إلى التوثيق الفعلي، وأنه محايد ومتوافق مع سياسة الاستفسارات المعتمدة، ثم إرساله عبر القناة المعتمدة ومراجعة الرد"], "data": ["ألصق الملف الطبي كاملاً", "مقتطفات من التوثيق السريري ذات الصلة بالاستفسار، بعد إزالة البيانات التعريفية غير اللازمة"], "ok": ["يكون استفساراً واضحاً", "أن يستند الاستفسار إلى المعلومات الموثقة، ويحدد المعلومة المطلوب استكمالها، ولا يفترض تشخيصاً أو رمزاً طبياً أو يوجّه الطبيب إلى إجابة بعينها"]}, {"id": "codingref", "ico": "book", "role": "أخصائياً في تدريب موظفي الترميز", "label": "إعداد دليل مرجعي سريع لقواعد الترميز الشائعة", "task": ["رفع دقّة الترميز", "إعداد دليل مرجعي مختصر لقواعد ترميز الحالات الشائعة، استناداً إلى إرشادات الترميز المعتمدة، لتسهيل الرجوع إليها أثناء العمل"], "give": ["يرمّز الحالات عن الفريق", "استخراج قواعد الترميز ذات الصلة من الإرشادات المعتمدة، وتنظيمها في جدول يتضمن القاعدة ومرجعها ومثالاً توضيحياً غير حقيقي لكل قاعدة"], "keep": ["أوزّعه على الفريق مباشرة", "التحقق من صحة القواعد وأرقام مراجعها، ومراجعة الأمثلة، واعتماد الدليل من مشرف الترميز"], "data": ["أرفع ملفّات مرضى مرمّزة سابقاً", "نص إرشادات الترميز المعتمدة، دون استخدام بيانات مرضى فعلية"], "ok": ["يكون دليلاً مفيداً", "أن تُربط كل قاعدة بمرجعها في الإرشادات المعتمدة، وأن تكون الأمثلة توضيحية ومتوافقة مع القاعدة، وألا يتضمن الدليل قواعد غير موثقة في المصدر"]}]}, {"key": "manager", "icon": "hospital", "label": "مدير منشأة صحية", "tasks": [{"id": "brief", "ico": "chart-pie", "role": "مساعداً تنفيذياً لمدير منشأة صحية", "label": "إعداد إيجاز تنفيذي شهري لأداء المنشأة", "task": ["متابعة أداء المنشأة", "إعداد إيجاز تنفيذي شهري يجمع مؤشرات الأقسام في الجودة والتشغيل والمطالبات وتجربة المستفيد، ويقارنها بالشهر السابق والمستهدف، ويحدّد المسائل التي تحتاج إلى قرار"], "give": ["يقرّر أولويات المنشأة", "تجميع المؤشرات من تقارير الأقسام، وحساب التغير مقارنة بالشهر السابق والمستهدف، وإبراز المؤشرات التي خرجت عن المستهدف، وصياغة الإيجاز في صفحة واحدة"], "keep": ["أعرضه على الإدارة دون مراجعة", "التحقق من الأرقام ومصادرها مع رؤساء الأقسام، وتفسير التغيرات في ضوء ظروف التشغيل، وتحديد القرارات والإجراءات المطلوبة واعتماد الإيجاز"], "data": ["أرفع تقارير الأقسام بأسماء المرضى", "مؤشرات مجمّعة من تقارير الأقسام للشهر الحالي والسابق والمستهدفات المعتمدة، دون بيانات تعريفية للمرضى أو الموظفين"], "ok": ["يكون إيجازاً شاملاً", "عرض كل مؤشر وقيمته ومستهدفه واتجاه التغير مع ذكر مصدره، وتحديد المسائل التي تحتاج إلى قرار، دون استنتاج أسباب لا تدعمها البيانات"]}, {"id": "staffing", "ico": "user-nurse", "role": "محلّلاً للقوى العاملة الصحية", "label": "مقارنة توزيع الكوادر بحجم العمل في الأقسام", "task": ["مواءمة الكوادر مع الاحتياج", "مقارنة جداول المناوبات وتوزيع الكوادر بحجم العمل في كل قسم خلال فترة محددة، مثل أعداد المراجعين ومعدلات الإشغال، لتحديد الفترات والأقسام التي تشهد نقصاً أو فائضاً"], "give": ["يعيد توزيع الكوادر", "حساب نسبة الكوادر إلى حجم العمل لكل قسم وفترة، وتحديد الفترات التي تتجاوز الحدود المعتمدة أو تقل عنها، واقتراح بدائل أولية لتوزيع المناوبات"], "keep": ["أعتمد الجدول المقترح", "التحقق من النتائج مع رؤساء الأقسام والتمريض، ومراعاة المؤهلات والأنظمة ومتطلبات سلامة المرضى، واتخاذ قرار التوزيع"], "data": ["أرفع ملفّات الموظفين كاملة", "جداول المناوبات بالمسمّيات وأعداد الكوادر دون أسماء، وبيانات مجمّعة عن حجم العمل في كل قسم، والحدود المعتمدة للتوزيع"], "ok": ["يكون تحليلاً مفيداً", "توضيح نسبة الكوادر إلى حجم العمل لكل قسم وفترة مقارنة بالحدود المعتمدة، وربط كل اقتراح بالفجوة التي يعالجها، دون تقييم أداء أفراد بعينهم"]}, {"id": "committee", "ico": "people-group", "role": "مساعداً في إدارة أعمال اللجان", "label": "إعداد محضر اجتماع اللجنة ومتابعة قراراتها", "task": ["متابعة قرارات اللجان", "إعداد مسودّة محضر لاجتماع لجنة في المنشأة، مثل اللجنة الطبية أو لجنة الجودة، وتحويل قراراتها إلى جدول متابعة يحدّد المسؤول والموعد المستهدف لكل قرار"], "give": ["يقرّر ما اتفقت عليه اللجنة", "تنظيم ملاحظات الاجتماع في محضر وفق النموذج المعتمد، واستخراج القرارات والتكليفات، وإعداد جدول متابعة لكل قرار ومسؤوله وموعده"], "keep": ["أوزّع المحضر مباشرة", "مراجعة المحضر ومطابقته لما دار في الاجتماع، والتحقق من صياغة القرارات، واعتماده من رئيس اللجنة قبل توزيعه، ومتابعة تنفيذ القرارات"], "data": ["ألصق مناقشات الحالات بأسماء المرضى", "ملاحظات الاجتماع وجدول أعماله ونموذج المحضر المعتمد، بعد إزالة أي بيانات تعريفية للمرضى"], "ok": ["يكون محضراً مرتّباً", "أن يتضمن المحضر جميع القرارات والتكليفات كما اتُّخذت، وأن يحدّد جدول المتابعة مسؤولاً وموعداً لكل قرار، دون إضافة ما لم يرد في الاجتماع"]}]}, {"key": "admin", "icon": "headset", "label": "إداري ودعم", "tasks": [{"id": "complaints", "ico": "sitemap", "role": "محلل تجربة المستفيد", "label": "تحليل شكاوى المستفيدين وتحديد فرص التحسين", "task": ["تحسين تجربة المريض", "تحليل شكاوى المستفيدين خلال فترة محددة، وتصنيفها حسب الموضوع، وتحديد الشكاوى الأكثر تكراراً لدعم تحسين الخدمات الصحية"], "give": ["يحلّ شكاوى المرضى", "تصنيف الشكاوى حسب الموضوع، وحساب تكرار كل موضوع، وتحديد أبرز الموضوعات المتكررة مع أمثلة داعمة من الشكاوى"], "keep": ["أطّلع على التصنيف", "مراجعة دقة التصنيف والنتائج، والتحقق من أن فرص التحسين المقترحة تتفق مع مضمون الشكاوى، واعتماد الإجراءات المناسبة"], "data": ["ألصق الشكاوى كما وصلت", "نصوص الشكاوى بعد إزالة الأسماء وأرقام الهوية وأي معلومات تكشف هوية المستفيد"], "ok": ["يكون تحليلاً منظّماً", "تحديد عدد الشكاوى ونسبتها لكل موضوع، وإرفاق أمثلة داعمة بعد إخفاء البيانات التعريفية، وعدم اعتبار التكرار وحده دليلاً على السبب الجذري"]}, {"id": "waiting", "ico": "calendar-check", "role": "محلّل تشغيل صحي", "label": "تحليل مؤشرات المواعيد والانتظار وتحديد أولويات التحسين", "task": ["تقليل الانتظار", "تحليل مؤشرات المواعيد وأوقات الانتظار وعدم الحضور والإلغاء خلال فترة محددة، ومقارنتها بالفترة السابقة لتحديد أبرز التغيرات وأولويات التحسين"], "give": ["يقرأ الأرقام ويقرّر", "حساب التغير في كل مؤشر مقارنة بالفترة السابقة، وتحديد العيادات أو الفترات التي شهدت ارتفاعاً في الانتظار أو عدم الحضور، وترتيب فرص التحسين وفق النتائج"], "keep": ["أثق في النتيجة", "التحقق من الأرقام ومصادرها، وتفسير التغيرات في ضوء ظروف التشغيل، وتحديد الإجراءات المناسبة بالتنسيق مع الفرق المعنية"], "data": ["أرفع قوائم المواعيد بأسماء المرضى", "مؤشرات مجمعة على مستوى العيادات والفترات الزمنية، مثل مدة الانتظار وعدد المواعيد وحالات الحضور وعدم الحضور والإلغاء، دون بيانات تعريفية للمرضى"], "ok": ["يكون تحليلاً مفيداً", "توضيح قيمة كل مؤشر في الفترتين ومقدار التغير، وتحديد ثلاث أولويات للتحسين مع ذكر المؤشرات التي تدعم كل أولوية، دون استنتاج أسباب غير مثبتة"]}, {"id": "periodic", "ico": "file-contract", "role": "مساعداً تنفيذياً لإعداد تقارير الأداء", "label": "إعداد تقرير الأداء الدوري وفق النموذج المعتمد", "task": ["إعداد التقارير", "تجميع بيانات الأداء خلال الفترة المحددة وتنظيمها في تقرير وفق النموذج المعتمد في الجهة"], "give": ["يكتب التقرير", "تنظيم البيانات وفق أقسام النموذج، وربط كل مؤشر بقيمته ومصدره، وصياغة ملخص تنفيذي لأبرز النتائج"], "keep": ["أراجعه قبل الرفع", "التحقق من صحة البيانات والأرقام ومصادرها، ومراجعة الملخص، واعتماد التقرير قبل رفعه"], "data": ["أرفع كل ملفّات القسم", "بيانات الأداء المجمعة للفترة المحددة، والنموذج المعتمد لإعداد التقرير"], "ok": ["يكون تقريراً مكتملاً", "تضمين جميع أقسام النموذج المطلوبة، وتوثيق مصدر كل مؤشر، والتأكد من تطابق الأرقام مع البيانات الأصلية"]}]}];
 var TASKS={};
 BANK.forEach(function(r){r.tasks.forEach(function(t){TASKS[t.id]=t})});
 
 // A task of the learner's own: each field's wordings, [vague, precise], and the role the prompt gives the app.
 var GENERIC={
-  role:'مساعدًا مهنيًّا متخصّصًا في مجال عملي',
+  role:'مساعداً مهنياً متخصّصاً في مجال عملي',
   task:['تحسين طريقة عملي','مهمّة واحدة لها بداية ونهاية واضحتان، أعرف متى أنجزتها'],
   give:['يتولّى المهمّة كاملة','أفعال محدّدة: استخراج، وتصنيف، وترتيب، وتلخيص'],
   keep:['أراجع في النهاية إن سنح الوقت','الحكم على صحّة المضمون، وترتيب الأولويات، والاعتماد'],
   data:['أرفع الملفّ كما هو','المادّة المطلوبة بلا أي بيانات شخصية'],
-  ok:['يكون المخرج جيّدًا','شروط قابلة للفحص: الشكل، والحدّ الأقصى، ومصدر كل معلومة']
+  ok:['يكون المخرج جيّداً','شروط قابلة للفحص: الشكل، والحدّ الأقصى، ومصدر كل معلومة']
 };
 
 // Said when a field is written as the vague wording.
 var VAGUE={
   task:'هذا عنوان عام لا يصف المهمّة بوضوح، فصِف ما تفعله بالضبط، من أين تبدأ وأين تنتهي',
-  give:'هذا تفويض مفتوح، فحدّد أفعالًا يمكن الحكم على مخرجها',
-  keep:'ضع حدًّا لما يحكم فيه التطبيق، فاذكر ما تراجعه وتعتمده أنت',
+  give:'هذا تفويض مفتوح، فحدّد أفعالاً يمكن الحكم على مخرجها',
+  keep:'ضع حداً لما يحكم فيه التطبيق، فاذكر ما تراجعه وتعتمده أنت',
   data:'لا تشارك البيانات الشخصية والسرّية مع التطبيق، فحدّد ما ترفعه وما تحذفه قبل الرفع',
-  ok:'هذا وصف لا يمكن فحصه، فاكتب شرطًا تعرف به إن تحقّق أم لا'
+  ok:'هذا وصف لا يمكن فحصه، فاكتب شرطاً تعرف به إن تحقّق أم لا'
 };
 var COPIED='هذه صياغة المثال نفسها، فاكتبها بكلماتك وعلى حالتك أنت';
 
@@ -12900,7 +13305,7 @@ var CHECKS=[
   ],
   [
     {t:'الأمر جاهز، في عشرين كلمة على الأقل',ok:function(){return words(S.prompt)>=20}},
-    {t:'أضفت بند تحقّق خاصًّا بمهمّتك',ok:function(){return words(S.check)>=4}}
+    {t:'أضفت بند تحقّق خاصاً بمهمّتك',ok:function(){return words(S.check)>=4}}
   ],
   [
     {t:'سجّلت كم استغرقت المهمّة هذه المرّة',ok:function(){return inRange(S.after,1,1440)}},
@@ -12918,8 +13323,8 @@ function firstOpen(){for(var i=0;i<CHECKS.length;i++)if(!passes(i))return i;retu
 /* ---- What the stations work out from the answers --------------------------------------------------- */
 function verdict(){
   if(!(S.q1&&S.q2&&S.q3))return null;
-  if(S.q1==='yes'&&S.q2==='yes'&&S.q3==='no')return {k:'auto',t:'مرشّحة للأتمتة لاحقًا، بعد أن تثبت نتيجتها يدويًّا وتوافق جهتك'};
-  if(S.q1==='yes'&&S.q2==='yes')return {k:'part',t:'تُؤتمت أجزاؤها الثابتة فقط لاحقًا، ويبقى التقدير لك'};
+  if(S.q1==='yes'&&S.q2==='yes'&&S.q3==='no')return {k:'auto',t:'مرشّحة للأتمتة لاحقاً، بعد أن تثبت نتيجتها يدوياً وتوافق جهتك'};
+  if(S.q1==='yes'&&S.q2==='yes')return {k:'part',t:'تُؤتمت أجزاؤها الثابتة فقط لاحقاً، ويبقى التقدير لك'};
   return {k:'none',t:'تبقى بمساعدة التطبيق وإشرافك، ولا تحتاج إلى أتمتة'};
 }
 
@@ -12927,8 +13332,8 @@ function verdict(){
 function promptText(){
   var g=guide(),sample=S.sample.trim();
   return 'بصفتك '+(g.role||GENERIC.role)
-    +'، أحتاج '+(S.task.trim()||title())+'، وتحديدًا '+S.give.trim()
-    +'؛ اعتمد حصريًّا على المادّة المرفقة'+(sample?'، وهي '+sample:'')
+    +'، أحتاج '+(S.task.trim()||title())+'، وتحديداً '+S.give.trim()
+    +'؛ اعتمد حصرياً على المادّة المرفقة'+(sample?'، وهي '+sample:'')
     +'، ومعيار قبول المخرج '+S.ok.trim()
     +'، ولا تُضف أي معلومة غير واردة في المادّة، وإن غابت معلومة فاكتب «غير محدّد في المادّة»';
 }
@@ -12937,7 +13342,7 @@ function checklist(){
   var items=['تحقّق معيار القبول: '+(S.ok.trim()||'…'),
     'كل رقم أو اسم في المخرج يطابق المادّة الأصلية',
     'لا معلومة ولا مرجع ولا اقتباس غير وارد في المادّة',
-    'لا تعميم مطلقًا ولا حكم على فئة لا تدعمه المادّة'];
+    'لا تعميم مطلقاً ولا حكم على فئة لا تدعمه المادّة'];
   if(S.check.trim())items.push(S.check.trim());
   return items;
 }
@@ -12946,7 +13351,7 @@ function gain(){
   var b=num(S.before),a=num(S.after),f=num(S.freq);
   if(!(b>0&&a>0))return null;
   var d=Math.round(b-a);
-  if(d<=0)return {k:'even',t:'استغرقت التجربة الأولى وقتًا مساويًا أو أطول، وهذا شائع في المرّة الأولى؛ راقب الوقت في التكرارات القادمة قبل أن تحكم'};
+  if(d<=0)return {k:'even',t:'استغرقت التجربة الأولى وقتاً مساوياً أو أطول، وهذا شائع في المرّة الأولى؛ راقب الوقت في التكرارات القادمة قبل أن تحكم'};
   var m=d*(f>0?f:1),month=m>=60?'نحو '+capCount(Math.round(m/6)/10,'ساعة','ساعتين','ساعات','ساعة'):minutes(m);
   return {k:'up',t:'وفّرت '+minutes(d)+' في هذه التجربة، أي '+month+' في الشهر إن ثبتت النتيجة مع التكرار'};
 }
@@ -13106,7 +13511,7 @@ function paintGuides(){
     if(S.id&&words(S[k])){
       if(same(S[k],g[k][1]))say=COPIED;
       else if(same(S[k],g[k][0]))say=VAGUE[k];
-      else if(k==='ok'&&words(S.ok)>=5&&!/[0-9٠-٩]/.test(S.ok)){say='معيار القبول أقوى حين يحوي عددًا أو حدًّا يمكن عدّه، مثل «لا يتجاوز 300 كلمة» أو «ثلاثة أنشطة»';tip=true}
+      else if(k==='ok'&&words(S.ok)>=5&&!/[0-9٠-٩]/.test(S.ok)){say='معيار القبول أقوى حين يحوي عدداً أو حداً يمكن عدّه، مثل «لا يتجاوز 300 كلمة» أو «ثلاثة أنشطة»';tip=true}
     }
     warn.hidden=!say;warn.textContent=say;warn.classList.toggle('tip',tip);
   });
@@ -13120,7 +13525,7 @@ function paintGuides(){
 
   var app=S.app.trim()||'التطبيق المعتمد';
   $('runSteps').innerHTML=[
-    'افتح <b>'+esc(app)+'</b>، و'+(S.mode==='project'?'أنشئ فيه مشروعًا لهذه المهمّة، وأضف إليه ملفّاتها المرجعية':'ابدأ فيه محادثة جديدة'),
+    'افتح <b>'+esc(app)+'</b>، و'+(S.mode==='project'?'أنشئ فيه مشروعاً لهذه المهمّة، وأضف إليه ملفّاتها المرجعية':'ابدأ فيه محادثة جديدة'),
     'ألصق الأمر، وأرفق مادّة التجربة بعد معالجتها كما قرّرت في المحطّة الثالثة',
     'راجع المخرج بقائمة التحقّق، ثم أدِّ ما يبقى لك: '+(esc(S.keep.trim())||'…'),
     'عد إلى هنا، وسجّل ما حدث'
@@ -13146,10 +13551,10 @@ function plan(){
   var month=['كرّرها <b>'+esc(times)+'</b> خلال الشهر، وسجّل كل مرّة في السجلّ',esc(S.month||'')+'','راجع سياسات جهتك، وحدّث البطاقة إن تغيّر شيء'];
   var week={
     keep:['كرّرها على <b>حالة كاملة</b> من عملك','سجّل <b>'+ind+'</b> في كل مرّة، وما احتاج إلى تصحيح'],
-    adjust:['عدّل <b>حقلًا واحدًا</b> في البطاقة أو الأمر بناءً على ما صحّحته','كرّرها على حالة كاملة، وقارن النتيجة بالتجربة الأولى'],
+    adjust:['عدّل <b>حقلاً واحداً</b> في البطاقة أو الأمر بناءً على ما صحّحته','كرّرها على حالة كاملة، وقارن النتيجة بالتجربة الأولى'],
     stop:['اختر <b>مهمّة أخرى</b> من عملك','أعد عليها المحطّات الخمس']
   }[S.decision];
-  if(S.decision==='stop')month=['شارك زميلًا ما تعلّمته من هذه التجربة، ولماذا توقّفت'];
+  if(S.decision==='stop')month=['شارك زميلاً ما تعلّمته من هذه التجربة، ولماذا توقّفت'];
   var list=function(items){return '<ul>'+(items||['………………………']).map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>'};
   return '<div class="phases">'
     +'<div class="ph ph1"><div class="ph-h"><em>1</em><b>اليوم الأول</b></div>'+list([passes(4)?'<b>نُفّذت التجربة الأولى</b>، وهي أول سطر في السجلّ':'نفّذ التجربة الأولى، وسجّلها في السجلّ'])+'</div>'
@@ -13235,12 +13640,12 @@ function fileText(){
       .join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 
-var REVIEW='بصفتك مراجعًا لمشاريع تطبيق الذكاء الاصطناعي في بيئة العمل، راجع ملفّ المشروع أدناه بأبعاد الطلاقة الأربعة:\n'
+var REVIEW='بصفتك مراجعاً لمشاريع تطبيق الذكاء الاصطناعي في بيئة العمل، راجع ملفّ المشروع أدناه بأبعاد الطلاقة الأربعة:\n'
   +'1. التفويض: هل قُسّمت المهمّة بوضوح، وهل ما يُسند إلى التطبيق محدّد، وما يبقى لي واضح؟\n'
   +'2. الوصف: هل يحوي الأمر الدور والتعليمات والسياق والنتيجة المتوقّعة؟\n'
   +'3. التحقّق: هل معيار القبول قابل للفحص، وهل تغطّي قائمة التحقّق الأخطاء المحتملة في هذه المهمّة؟\n'
   +'4. المسؤولية: هل عولجت البيانات قبل رفعها، وهل بقي القرار لي؟\n'
-  +'اذكر لكل بعد نقطة قوّة واحدة وتحسينًا واحدًا محدّدًا، ثم اقترح أهمّ تعديل واحد قبل التكرار القادم؛ لا تُعِد كتابة الملفّ، ولا تفترض ما لم يرد فيه\n\n';
+  +'اذكر لكل بعد نقطة قوّة واحدة وتحسيناً واحداً محدّداً، ثم اقترح أهمّ تعديل واحد قبل التكرار القادم؛ لا تُعِد كتابة الملفّ، ولا تفترض ما لم يرد فيه\n\n';
 
 /* ---- Every change ---------------------------------------------------------------------------------- */
 function changed(){
@@ -13810,6 +14215,127 @@ changed();
   addEventListener("resize", function () { if (innerWidth !== lastW) { lastW = innerWidth; soon(200); } }, { passive: true });
   document.addEventListener("click", function () { soon(260); }, true);
   soon(400);
+})();
+</script>
+<script>
+/* ===== SAMAI 2 — every activity and «اختبر فهمك» must be done before the lesson counts as complete (2026-11-08) =====
+   Free navigation. Each interactive block under #lesson > .section is one activity; it is done when:
+     quiz  → every .quiz in it reached its result (any answers),
+     tour  → every .tour fired "tourcomplete", prompt window → every .ps-win got is-done,
+     else  → every tab / toggle / focusable item visible at start was opened, one pick in each choice group,
+             or (no such items) one press on any control.
+   State: localStorage + SCORM suspend_data (read back by the SCO script's report(), which withholds "completed").
+   ponytail: generic DOM heuristics, not per-block hooks; add a hook in the engine if a new block type can't be finished. */
+(function () {
+  'use strict';
+  var S = window.__SAMAI_SCO || {};
+  if (S.kind !== 'lesson' || window.samaiActs) return;
+  var KEY = 'samai2:acts:' + (S.id || location.pathname);
+  var SKIP = '.refs,.x-hint,.turn-all-bar,.note-box,.next-note,.section-head,.sub-head,.ac-board,.usim-still,.kx-treat,.fb-wf,.cap.cf,.acts-box';
+  var CTRL = 'button,[role=tab],[tabindex="0"],input,textarea,select,[draggable=true]';
+  var ITEM = '[role=tab],[aria-pressed]:not([role=group] [aria-pressed]),.fc-card,[tabindex="0"]:not(button):not(input):not(textarea):not([role=tabpanel]):not([role=region]):not([role=group]):not([role=dialog]):not([role=status])';
+  var acts = [], done = {}, built = false;
+  try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
+  try { var sd = window.samaiSco && samaiSco.live && JSON.parse(samaiSco.get('cmi.suspend_data') || 'null'); (sd && sd.acts || []).forEach(function (k) { done[k] = 1; }); } catch (e) { }
+  var vis = function (e) { return !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length); };
+
+  function build() {
+    [].forEach.call(document.querySelectorAll('#lesson > .section[id]'), function (sec, si) {
+      var j = 0;
+      [].forEach.call(sec.children, function (b) {
+        if (b.matches(SKIP) || !b.querySelector(CTRL)) return;
+        var a = { el: b, key: sec.id + ':' + (j++), sec: sec, si: si, quiz: [].slice.call(b.querySelectorAll('.quiz')), tours: [].slice.call(b.querySelectorAll('.tour')), wins: [].slice.call(b.querySelectorAll('.ps-win')), got: new Set(), groups: new Set() };
+        if (b.matches('.quiz')) a.quiz.push(b);
+        a.flagged = a.quiz.length || a.tours.length || a.wins.length;
+        a.items = a.flagged ? [] : [].filter.call(b.querySelectorAll(ITEM), vis);
+        a.need = a.flagged ? 0 : a.items.length + [].filter.call(b.querySelectorAll('[role=group]'), function (g) { return vis(g) && g.querySelector('button:not([disabled]),[aria-pressed]:not([disabled])') && !g.querySelector(ITEM); }).length;
+        a.live = function () { return [].some.call(b.querySelectorAll(CTRL), function (c) { return vis(c) && !c.disabled; }); };
+        a.passive = !a.flagged && !a.live();
+        a.items.forEach(function (it) { if (it.getAttribute('aria-selected') === 'true') a.got.add(it); });
+        a.flags = new Set();
+        acts.push(a);
+      });
+    });
+  }
+  function isDone(a) {
+    if (done[a.key]) return true;
+    var ok;
+    if (a.flagged) ok = a.quiz.concat(a.tours, a.wins).every(function (x) { return a.flags.has(x); });
+    else if (a.passive && !a.live()) ok = true; // ponytail: plays by itself, nothing to press
+    else ok = a.need ? a.got.size + a.groups.size >= a.need : a.flags.size > 0;
+    if (ok) { done[a.key] = 1; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) { } }
+    return ok;
+  }
+  function owner(t) { for (var i = 0; i < acts.length; i++) if (acts[i].el.contains(t)) return acts[i]; return null; }
+
+  function press(e) {
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    var a = owner(e.target); if (!a || a.flagged) return;
+    var it = a.items.filter(function (x) { return x.contains(e.target); })[0];
+    if (it) a.got.add(it);
+    var g = e.target.closest('[role=group]'); if (g && a.el.contains(g) && !g.querySelector(ITEM)) a.groups.add(g);
+    if (e.target.closest(CTRL)) a.flags.add(1);
+    paint();
+  }
+  addEventListener('click', press, true); addEventListener('keydown', press, true);
+  addEventListener('dragend', press, true); addEventListener('drop', press, true); addEventListener('change', press, true);
+  document.addEventListener('tourcomplete', function (e) { var a = owner(e.target); if (a) { a.flags.add(e.target); paint(); } }, true);
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) {
+      var t = m.target; if (!t.classList || !(t.classList.contains('is-done') || t.classList.contains('is-fin')) || !t.matches('.quiz,.ps-win')) return;
+      var a = owner(t); if (a) a.flags.add(t);
+    });
+    paint();
+  }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
+
+  /* the list at the end of the lesson + a counter in the lesson index; only words already on the page */
+  var box, chip, list, count;
+  function ui() {
+    var lesson = document.getElementById('lesson'); if (!lesson) return;
+    box = document.createElement('div'); box.className = 'container acts-box'; box.id = 'acts-box';
+    box.innerHTML = '<div class="acts-head"><i class="fa-solid fa-list-check" aria-hidden="true"></i><b class="acts-count" dir="ltr"></b></div><ol class="acts-list"></ol>';
+    lesson.appendChild(box); list = box.querySelector('.acts-list'); count = box.querySelector('.acts-count');
+    var inner = document.querySelector('#toc .toc-inner');
+    if (inner) {
+      chip = document.createElement('button'); chip.type = 'button'; chip.className = 'acts-chip';
+      chip.addEventListener('click', function () { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      inner.appendChild(chip);
+    }
+  }
+  var lastSig = '';
+  function paint() {
+    if (!box) return;
+    var left = acts.filter(function (a) { return !isDone(a); }), n = acts.length - left.length;
+    var sig = left.map(function (a) { return a.key; }).join('|'); if (sig === lastSig && count.textContent) return; lastSig = sig;
+    var all = !left.length;
+    count.textContent = all ? '' : n + ' / ' + acts.length;
+    if (all) count.innerHTML = '<span dir="rtl">مكتمل</span>';
+    box.classList.toggle('is-all', all);
+    if (chip) { chip.innerHTML = '<i class="fa-solid ' + (all ? 'fa-circle-check' : 'fa-list-check') + '" aria-hidden="true"></i><span dir="ltr">' + n + ' / ' + acts.length + '</span>'; chip.classList.toggle('is-all', all); }
+    list.replaceChildren.apply(list, left.map(function (a) {
+      var h = a.sec.querySelector('h2'), t = a.el.querySelector('.q-title,h3');
+      var li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'acts-go';
+      b.innerHTML = '<span class="n" aria-hidden="true">' + (a.si + 1) + '</span>';
+      var s = document.createElement('span'); s.textContent = (h ? h.textContent.trim() : '') + (t && t.textContent.trim() ? ' · ' + t.textContent.trim() : (a.quiz.length ? ' · اختبر فهمك' : ''));
+      b.appendChild(s);
+      b.addEventListener('click', function () { a.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      li.appendChild(b); return li;
+    }));
+    var btns = document.querySelectorAll('#toc-list .toc-btn');
+    [].forEach.call(btns, function (tb, i) {
+      var mine = acts.filter(function (a) { return a.si === i; });
+      tb.classList.toggle('acts-ok', mine.length > 0 && mine.every(isDone));
+      tb.classList.toggle('acts-open', mine.some(function (a) { return !isDone(a); }));
+    });
+  }
+  window.samaiActs = {
+    left: function () { if (!built) return 1; return acts.filter(function (a) { return !isDone(a); }).length; },
+    frac: function () { return acts.length ? 1 - this.left() / acts.length : 1; },
+    ids: function () { return Object.keys(done); },
+    list: function () { return acts.map(function (a) { return { key: a.key, done: isDone(a), cls: a.el.className, need: a.need, got: a.got.size + a.groups.size, flagged: !!a.flagged }; }); }
+  };
+  function start() { build(); built = true; ui(); paint(); setInterval(paint, 1500); }
+  if (document.readyState === 'complete') setTimeout(start, 800); else addEventListener('load', function () { setTimeout(start, 800); });
 })();
 </script>
 </body>
