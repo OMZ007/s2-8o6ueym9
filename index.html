@@ -245,7 +245,9 @@ body{background:var(--page)}
   /* One record per lesson, in one of three states, kept in local storage so a learner who closes the tab
      comes back to where they left off. A unit overview is not a lesson to complete. */
 
-  var STORE = "samai.outline.v1";
+  // Its own name, not the old samai2 site's "samai.outline.v1" (same github.io origin, so it read that
+  // site's progress), and one record per sector: lesson u1l1 is a different page in each.
+  var STORE = "samai2-sectors.progress.v2." + window.SAMAI_SECTORS.current;
   var STATES = ["none", "doing", "done"];
   var WEIGHT = { none: 0, doing: 0.5, done: 1 };
 
