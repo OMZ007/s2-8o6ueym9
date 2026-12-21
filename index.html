@@ -242,12 +242,9 @@ body{background:var(--page)}
   };
 
   /* ---- 2 · Progress ------------------------------------------------------------------------------- */
-  /* One record per lesson, in one of three states, kept in local storage so a learner who closes the tab
-     comes back to where they left off. A unit overview is not a lesson to complete. */
+  /* One record per lesson, in one of three states, kept for this visit only: nothing is saved, so every
+     time the site is opened it starts fresh (asked for 2026-12-21). A unit overview is not a lesson to complete. */
 
-  // Its own name, not the old samai2 site's "samai.outline.v1" (same github.io origin, so it read that
-  // site's progress), and one record per sector: lesson u1l1 is a different page in each.
-  var STORE = "samai2-sectors.progress.v2." + window.SAMAI_SECTORS.current;
   var STATES = ["none", "doing", "done"];
   var WEIGHT = { none: 0, doing: 0.5, done: 1 };
 
@@ -267,24 +264,17 @@ body{background:var(--page)}
     return [key(index + 1, 0)].concat(entry.lessons.map(function (title, lesson) { return key(index + 1, lesson + 1); }));
   }));
 
-  function readStore() {
-    try {
-      var saved = JSON.parse(localStorage.getItem(STORE) || "{}");
-      return {
-        progress: saved && typeof saved.progress === "object" && saved.progress ? saved.progress : {},
-        last: typeof saved.last === "string" ? saved.last : "",
-        outline: saved.outline !== false
-      };
-    } catch (error) {
-      return { progress: {}, last: "", outline: true };
-    }
-  }
+  // Nothing is read or written: progress lives only as long as the page is open. Old saved records from
+  // earlier versions (samai.outline.v1, samai2-sectors.progress.v2.*) are cleared so they can't come back.
+  try {
+    Object.keys(localStorage).forEach(function (name) {
+      if (name === "samai.outline.v1" || name.indexOf("samai2-sectors.progress.") === 0) localStorage.removeItem(name);
+    });
+  } catch (error) { /* storage blocked */ }
 
-  var state = readStore();
+  var state = { progress: {}, last: "", outline: true };
 
-  function writeStore() {
-    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (error) { /* storage blocked */ }
-  }
+  function writeStore() { /* saving is off */ }
 
   var stateOf = function (id) { return STATES.indexOf(state.progress[id]) >= 0 ? state.progress[id] : "none"; };
 
