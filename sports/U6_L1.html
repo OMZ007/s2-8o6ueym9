@@ -43,7 +43,7 @@ HARD RULES
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<script>window.__SAMAI_SCO={"id":"U06_L01","u":6,"l":1,"kind":"lesson","headerScrolls":true,"inner":true};</script>
+<script>window.__SAMAI_SCO={"sec":"sports","id":"U06_L01","u":6,"l":1,"kind":"lesson","headerScrolls":true,"inner":true};</script>
 <script id="samai-scorm">
 /* ===== SAMAI 2 — one page of the course as a SCORM 2004 SCO (owner, 2026-10-22: «ابدأ بتحويل الدورة الى سكورم… خذ التجربة
    التي هناك والمشاكل وحلولها وطبقها هنا»). The experience of the PDPL course on Athka X (وثائق/دليل-سكورم-ومنصة-أذكى-X.md):
@@ -123,10 +123,18 @@ HARD RULES
   window.samaiView = VIEW;
 
   /* ---------- the tall frame: what sticks follows the part the learner sees; full screens take that part ---------- */
+  var courseNavigation = (window === window.top || new URLSearchParams(location.search).get('course') === '1')
+    && !/(^|\/)index\.html?$/i.test(location.pathname) && !(function () { // (2026-11-22) in an LMS the platform moves between items
+      for (var w = window, i = 0; w && i < 16; i++) {
+        try { if (w.API_1484_11 || w.API) return true; } catch (e) { }
+        try { w = w.parent && w.parent !== w ? w.parent : (w.opener && w.opener !== w ? w.opener : null); } catch (e) { w = null; }
+      }
+      return false;
+    })();
   var css = document.createElement('style'); css.id = 'samai-sco-css';
   css.textContent = [
     /* no page-to-page navigation: the platform moves between items */
-    '.samai-page-nav{display:none!important}',
+    courseNavigation ? '' : '.samai-page-nav{display:none!important}',
     'a.sco-nolink{cursor:default}',
     /* the tours\' full screen and its backdrop: the part the learner sees, not the whole tall frame */
     'html.pd-tall .tour.is-max,html.pd-tall .tour-backdrop{top:var(--pd-vtop)!important;bottom:auto!important;height:var(--pd-vh)!important}',
@@ -213,7 +221,7 @@ HARD RULES
      goes back to following the tall frame. */
   var inner = null, mode = 'none';
   function innerScroll() {
-    var fe = VIEW.frame(), pw = VIEW.host(); if (!fe || !pw) return false;
+    var fe = VIEW.frame(), pw = VIEW.host(); if (!fe || !pw) return false;var keepTop=VIEW.top();
     try {
       var D = pw.document, box = null;
       for (var b = fe.parentElement; b && b !== D.documentElement; b = b.parentElement) { var cs = pw.getComputedStyle(b); if (cs.overflowY !== 'visible') { box = b; break; } }
@@ -274,7 +282,7 @@ HARD RULES
       sc.addEventListener('scroll', fire, { passive: true });
       addEventListener('resize', later);
       // the frame at the height of the visible box: the page says so (its own height), and one rule in the platform's page
-      var curH = 0, setH = function () {
+      var curH = 0, setH = function () {if(document.fullscreenElement||pw.document.fullscreenElement)return;
         var h = H(); if (h === curH) return; curH = h;
         R.style.setProperty('--sco-own-h', h + 'px');
         pst.textContent = 'iframe[data-sco-inner]{height:' + h + 'px!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important}';
@@ -304,12 +312,12 @@ HARD RULES
       // the frame must come to that height and keep it: if the platform will not have it, back to following
       var bad = 0, n = 0, watch = setInterval(function () {
         n++; var got = fe.getBoundingClientRect().height;
-        bad = Math.abs(got - curH) > 6 ? bad + 1 : 0;
+        bad=(document.fullscreenElement||pw.document.fullscreenElement)?0:(Math.abs(got-curH)>6?bad+1:0);
         if (bad >= 6 && inner) { clearInterval(watch); inner.leave(); }
         if (n > 48) clearInterval(watch);
       }, 250);
       mode = 'inner'; window.samaiSco.mode = mode;
-      try { sc.scrollTop = 0; } catch (e) { }
+      try{sc.scrollTop=keepTop;if(keepTop>0)for(var b9=fe.parentElement;b9&&b9!==pw.document.documentElement;b9=b9.parentElement)if(/(auto|scroll)/.test(pw.getComputedStyle(b9).overflowY))b9.scrollTop=0}catch(e){}
       VIEW.update();
       return true;
     } catch (e) { return false; }
@@ -318,8 +326,8 @@ HARD RULES
   var tryUntil = Date.now() + 8000;
   function tryInner() {
     if (!S.inner || mode !== 'none' || !document.body) return;
-    if (VIEW.tall()) { if (!innerScroll()) { mode = 'follow'; window.samaiSco.mode = mode; document.documentElement.setAttribute('data-sco-mode', 'follow'); } }
-    else if (Date.now() > tryUntil) mode = 'follow';
+    if(VIEW.tall()&&!document.fullscreenElement&&!document.querySelector(".tour.is-max")) { if (!innerScroll()) { mode = 'follow'; window.samaiSco.mode = mode; document.documentElement.setAttribute('data-sco-mode', 'follow'); } }
+    ;
   }
   VIEW.on(tryInner);
 
@@ -346,6 +354,12 @@ HARD RULES
 
   /* ---------- no page-to-page links: each page is its own item on the platform ---------- */
   function unlink(root) {
+    if (courseNavigation) {
+      if (window !== window.top) document.querySelectorAll('.samai-page-nav a[href]').forEach(function (a) {
+        var url = new URL(a.href); url.searchParams.set('course', '1'); a.setAttribute('href', url.pathname.split('/').pop() + url.search);
+      });
+      return;
+    }
     [].forEach.call((root || document).querySelectorAll('a[href]'), function (a) {
       var h = a.getAttribute('href') || '';
       if (/^(https?:|mailto:|tel:|#|data:|blob:)/i.test(h) || !/\.html?(#|\?|$)/i.test(h)) return;
@@ -371,16 +385,53 @@ HARD RULES
   function finish() { if (!live || ended) return; ended = true; set(v === 2004 ? 'cmi.session_time' : 'cmi.core.session_time', sessionTime()); commit(true); call('LMSFinish', 'Terminate'); }
   var store = { get: function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set: function (k, x) { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { } } };
   var pad = function (n) { return ('0' + n).slice(-2); };
-  var KEY = 'samai2:U' + pad(S.u || 0) + ':L' + pad(S.l || 0);
-  window.samaiSco = { api: api, version: v, live: live, get: get, set: set, commit: commit, finish: finish, key: KEY, view: VIEW, mode: mode };
+  // (t240, 2026-12-09) the browser's copy is this learner's: kept under the platform's learner id
+  var WHO = ''; try { WHO = live ? String(v === 2004 ? get('cmi.learner_id') : get('cmi.core.student_id')).replace(/[^\w@.\-]/g, '').slice(0, 80) : ''; } catch (e) { WHO = ''; }
+  var KEY = 'samai2:' + (S.sec ? S.sec + ':' : '') + 'U' + pad(S.u || 0) + ':L' + pad(S.l || 0) + (WHO ? ':' + WHO : '');
+  window.samaiSco = { api: api, version: v, live: live, get: get, set: set, commit: commit, finish: finish, key: KEY, who: WHO, view: VIEW, mode: mode };
 
-  /* an intro (the course\'s, a unit\'s): complete once opened */
-  if (S.kind === 'unit' || S.kind === 'intro') {
-    if (v === 2004) { set('cmi.completion_status', 'completed'); set('cmi.progress_measure', '1'); set('cmi.exit', 'normal'); }
-    else if (v === 12) set('cmi.core.lesson_status', 'completed');
-    commit(true);
-    store.set(KEY, { done: 1, at: Date.now() });
-  }
+  /* an intro (the course\'s, a unit\'s): (progress rule 2026-11-19, user) complete once its intro video has been watched
+     (95% of it actually played); an intro without a video: once opened. A learner already complete stays complete. */
+  if (S.kind === 'unit' || S.kind === 'intro') (function () {
+    var done = function () {
+      if (v === 2004) { set('cmi.completion_status', 'completed'); set('cmi.progress_measure', '1'); set('cmi.exit', 'suspend'); } // (t240) the attempt is kept
+      else if (v === 12) set('cmi.core.lesson_status', 'completed');
+      commit(true); store.set(KEY, { done: 1, at: Date.now() });
+    };
+    var st = live ? (v === 2004 ? get('cmi.completion_status') : get('cmi.core.lesson_status')) : '';
+    if (st === 'completed' || st === 'passed') return;
+    var mine = store.get(KEY); if (mine && mine.done) { done(); return; } // (t240) completed before (a new attempt): stays completed
+    if (live) {
+      if (v === 2004) { set('cmi.completion_status', 'incomplete'); set('cmi.exit', 'suspend'); }
+      else set('cmi.core.lesson_status', 'incomplete');
+      commit(true);
+    }
+    /* (t240, 2026-12-09) the parts of the video watched are kept (this browser, and the platform's suspend_data) and added
+       up across openings: a learner who stopped half way goes on from there, not from nothing */
+    var VK = KEY + ':vid', kept = (store.get(VK) || {}).r || [];
+    try { var sd0 = live ? get('cmi.suspend_data') : '', o0 = sd0 ? JSON.parse(sd0) : null; if (o0 && o0.vid) kept = kept.concat(o0.vid); } catch (e) { }
+    var union = function (list) { list = list.filter(function (x) { return x && x[1] > x[0]; }).sort(function (a, b) { return a[0] - b[0]; }); var out = [];
+      list.forEach(function (x) { var l = out[out.length - 1]; if (l && x[0] <= l[1] + 0.75) l[1] = Math.max(l[1], x[1]); else out.push([x[0], x[1]]); }); return out; };
+    var sum = function (list) { return list.reduce(function (s, x) { return s + x[1] - x[0]; }, 0); };
+    var now = function (t) { var r = []; try { for (var i = 0; i < t.played.length; i++) r.push([t.played.start(i), t.played.end(i)]); } catch (e) { } return union(kept.concat(r)); };
+    var lastKeep = 0, keep = function (t, force) { var u = now(t); if (!force && Date.now() - lastKeep < 4000) return; lastKeep = Date.now();
+      var r = u.map(function (x) { return [Math.round(x[0] * 10) / 10, Math.round(x[1] * 10) / 10]; }); store.set(VK, { r: r, d: t.duration });
+      if (live) { set('cmi.suspend_data', JSON.stringify({ v: 1, vid: r })); commit(); } };
+    var watched = function (t) { try { var d = t.duration; if (!d || !isFinite(d)) return false; var p = sum(now(t)); return p >= d * 0.95 || (t.ended && p >= d * 0.9); } catch (e) { return false; } }, fin = false, best = 0;
+    var check = function (e) {
+      var t = e.target; if (fin || !t || t.tagName !== 'VIDEO') return;
+      if (watched(t)) { fin = true; keep(t, true); done(); return; }
+      keep(t, e.type !== 'timeupdate');
+      try {
+        var p = sum(now(t));
+        var k = t.duration ? Math.min(0.99, p / t.duration) : 0;
+        if (live && v === 2004 && k - best >= 0.1) { best = k; set('cmi.progress_measure', k.toFixed(2)); commit(); }
+      } catch (x) { }
+    };
+    ['timeupdate', 'ended', 'pause'].forEach(function (ev) { document.addEventListener(ev, check, true); });
+    var noVideo = function () { if (!fin && !document.querySelector('video')) { fin = true; done(); } };
+    if (document.readyState === 'complete') setTimeout(noVideo, 1500); else addEventListener('load', function () { setTimeout(noVideo, 1500); });
+  })();
 
   /* a lesson: each section counts once the learner has seen it; all of them = complete */
   function lessonProgress() {
@@ -391,15 +442,20 @@ HARD RULES
     if (from && from.seen) for (var id in from.seen) if (from.seen[id]) rec.seen[id] = 1;
     if (live && v === 2004 && get('cmi.completion_status') === 'not attempted') { set('cmi.completion_status', 'incomplete'); commit(); }
     if (live && v === 12 && get('cmi.core.lesson_status') === 'not attempted') { set('cmi.core.lesson_status', 'incomplete'); commit(); }
+    var was = live && (v === 2004 ? get('cmi.completion_status') : get('cmi.core.lesson_status')) === 'completed'; // (progress rule 2026-11-19) never set back
+    if (rec.done) was = true; // (t240) this learner completed it before (the platform started a new attempt): stays completed
     var last = -1;
+    window.samaiSco.lesson = { secs: secs, rec: rec, was: function () { return was; } }; // (t241) for the progress tracker
     function report() {
+      if (window.samaiActs && samaiActs.ready && !samaiActs.ready()) return; // (t240) not before the page knows its activities
       var A = window.samaiActs, a = A ? A.left() : 0, n = secs.filter(function (s) { return rec.seen[s.id]; }).length; if (n * 1000 + a === last) return; last = n * 1000 + a;
       rec.at = Date.now(); store.set(KEY, rec);
       if (!live) return;
-      var ok = n >= secs.length && !a;
+      var hasA = !!(A && A.items && A.items().length); var ok = (hasA ? !a : n >= secs.length) || was;
+      if (ok && !rec.done) { rec.done = 1; store.set(KEY, rec); }
       set('cmi.suspend_data', JSON.stringify({ v: 1, seen: rec.seen, at: rec.at, acts: A ? A.ids() : [] }));
-      if (v === 2004) { set('cmi.progress_measure', Math.min(1, (n / secs.length + (A ? A.frac() : 1)) / 2).toFixed(2)); set('cmi.completion_status', ok ? 'completed' : 'incomplete'); set('cmi.exit', ok ? 'normal' : 'suspend'); }
-      else { set('cmi.core.lesson_status', ok ? 'completed' : 'incomplete'); set('cmi.core.exit', ok ? '' : 'suspend'); }
+      if (v === 2004) { set('cmi.progress_measure', (was ? 1 : Math.min(1, hasA ? A.frac() : n / secs.length)).toFixed(2)); set('cmi.completion_status', ok ? 'completed' : 'incomplete'); set('cmi.exit', 'suspend'); } // (t240) the attempt is kept
+      else { set('cmi.core.lesson_status', ok ? 'completed' : 'incomplete'); set('cmi.core.exit', 'suspend'); }
       commit(ok);
     }
     function look() {
@@ -429,7 +485,7 @@ HARD RULES
   addEventListener('beforeunload', finish);
 })();
 
-</script>
+</script><script id="samai-fs-keep">(function(){"use strict";if(window.__samaiFsKeep)return;window.__samaiFsKeep=1;var D=document,R=D.documentElement;var css=D.createElement("style");css.id="samai-fs-keep-css";css.textContent="html.samai-fs-hold,html.samai-fs-hold body,html.samai-fs-hold #sco-scroller{overflow-anchor:none!important}html.tour-lock,html.tour-lock body{overscroll-behavior:none}";(D.head||R).appendChild(css);function fsOf(d){try{return d.fullscreenElement||d.webkitFullscreenElement||null}catch(e){return null}}function leaveFs(){try{var p=(D.exitFullscreen||D.webkitExitFullscreen).call(D);if(p&&p.catch)p.catch(function(){})}catch(e){}}var UP=[];(function(){var w=window;for(var i=0;i<8;i++){var p,fe;try{if(w.parent===w)break;p=w.parent;fe=w.frameElement;void p.document.documentElement}catch(e){break}if(!fe)break;UP.push({win:p,frame:fe});w=p}})();function busy(){if(fsOf(D)||D.querySelector(".tour.is-max"))return true;for(var i=0;i<UP.length;i++)if(fsOf(UP[i].win.document))return true;return false}function boxes(){var list=[],sc=D.getElementById("sco-scroller");if(sc)list.push(sc);list.push(D.scrollingElement||R);UP.forEach(function(u){var d=u.win.document;for(var b=u.frame.parentElement;b&&b!==d.documentElement;b=b.parentElement){if(b===d.body)continue;if(b.scrollTop||b.scrollLeft||b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1)list.push(b)}list.push(d.scrollingElement||d.documentElement)});return list}function anchorOf(t){return t&&t.closest?t.closest(".tour")||t.closest("video")||null:null}function topOf(el){var y=el.getBoundingClientRect().top;for(var i=0;i<UP.length;i++){var f=UP[i].frame;y+=f.getBoundingClientRect().top+f.clientTop}return y}function take(a){var s={boxes:boxes().map(function(b){return[b,b.scrollTop,b.scrollLeft]}),a:a||null,y:0};if(s.a)s.y=topOf(s.a);return s}function scrollBy(d){var sc=D.getElementById("sco-scroller"),se=D.scrollingElement||R;if(sc&&sc.scrollHeight>sc.clientHeight+1){sc.scrollTop+=d;return}if(se.scrollHeight>se.clientHeight+1){se.scrollTop+=d;return}for(var i=0;i<UP.length;i++){var w=UP[i].win,d2=w.document;for(var b=UP[i].frame.parentElement;b&&b!==d2.documentElement;b=b.parentElement){if(b!==d2.body&&/(auto|scroll)/.test(w.getComputedStyle(b).overflowY)&&b.scrollHeight>b.clientHeight+1){b.scrollTop+=d;return}}var s2=d2.scrollingElement||d2.documentElement;if(s2.scrollHeight>s2.clientHeight+1){s2.scrollTop+=d;return}}}function put(s){s.boxes.forEach(function(x){var b=x[0];if(!b.isConnected)return;if(Math.abs(b.scrollTop-x[1])>1)b.scrollTop=x[1];if(Math.abs(b.scrollLeft-x[2])>1)b.scrollLeft=x[2]});if(s.a&&s.a.isConnected){var d=topOf(s.a)-s.y;if(Math.abs(d)>2)scrollBy(d)}}var last=null,held=null,asked=null,wasBusy=false,timers=[],nq=0;function note(t){if(!busy())last=take(anchorOf(t)||last&&last.a)}function noteSoon(){if(!nq)nq=setTimeout(function(){nq=0;note()},200)}function stopRestore(){timers.forEach(clearTimeout);timers=[]}function restore(s){stopRestore();put(s);requestAnimationFrame(function(){put(s)});[150,500,900].forEach(function(ms){timers.push(setTimeout(function(){put(s)},ms))});timers.push(setTimeout(function(){timers=[];R.classList.remove("samai-fs-hold");note()},1e3))}function check(){var b=busy();if(b&&!wasBusy){held=asked&&Date.now()-asked.t<3e3?asked.s:last||take();asked=null;stopRestore();R.classList.add("samai-fs-hold")}else if(!b&&wasBusy&&held){var s=held;held=null;restore(s)}wasBusy=b}["requestFullscreen","webkitRequestFullscreen"].forEach(function(k){var P=Element.prototype,f=P[k];if(typeof f!=="function")return;P[k]=function(){try{if(!busy()){asked={t:Date.now(),s:take(anchorOf(this)||this)};R.classList.add("samai-fs-hold")}}catch(e){}return f.apply(this,arguments)}});function stay(t){if(!t||!t.closest)t=D.activeElement;var tour=t&&t.closest&&t.closest(".tour");if(!tour)return;var cd=tour.querySelector(".tour-exit-countdown");if(cd&&!cd.hidden)tour.dispatchEvent(new Event("tourstay"))}["pointerdown","touchstart","wheel","keydown"].forEach(function(k){D.addEventListener(k,function(e){if(timers.length&&k!=="pointerdown"){stopRestore();R.classList.remove("samai-fs-hold")}if(k!=="wheel")note(e.target);stay(e.target)},{capture:true,passive:true})});D.addEventListener("play",function(e){stay(e.target)},true);D.addEventListener("scroll",noteSoon,{capture:true,passive:true});function onFs(){var f=fsOf(D);if(f&&f.classList){if(f.classList.contains("tour")&&!f.classList.contains("is-max"))leaveFs();else if(f.closest&&f.closest(".tour")&&!f.classList.contains("tour"))stay(f)}check()}["fullscreenchange","webkitfullscreenchange"].forEach(function(k){D.addEventListener(k,onFs);UP.forEach(function(u){try{u.win.document.addEventListener(k,onFs)}catch(e){}})});UP.forEach(function(u){try{u.win.document.addEventListener("scroll",noteSoon,{capture:true,passive:true});["wheel","touchstart","keydown"].forEach(function(k){u.win.document.addEventListener(k,function(){if(timers.length){stopRestore();R.classList.remove("samai-fs-hold")}},{capture:true,passive:true})})}catch(e){}});try{new MutationObserver(function(ms){for(var i=0;i<ms.length;i++)if(ms[i].target.classList&&ms[i].target.classList.contains("tour")){check();return}}).observe(R,{subtree:true,attributes:true,attributeFilter:["class"]})}catch(e){}addEventListener("load",function(){note();setTimeout(note,1500)});window.samaiFsKeep={take,put,last:function(){return last}}})();</script><script id="samai-pin-fix">window.samaiBarH=function(){var b=document.querySelector(".bar");return b&&getComputedStyle(b).position==="sticky"?b.offsetHeight:0};(function(){var S=window.__SAMAI_SCO||{};if(!S.headerScrolls)return;var c=document.createElement("style");c.id="samai-pin-fix-css";c.textContent=":root{--samai-hdr:var(--header)}body{--header:0px;--bar-h:0px}.bar{--header:var(--samai-hdr)}";(document.head||document.documentElement).appendChild(c)})();</script><script id="samai-layout-keep">window.samaiKeepRow=function(p){if(!p||p.nodeType!==1)return false;if(/^(tablist|group|radiogroup|listbox|toolbar)$/.test(p.getAttribute("role")||""))return true;var cs=getComputedStyle(p);if(/grid/.test(cs.display)&&cs.gridTemplateColumns.trim().split(/\s+/).length>1)return true;if(/(auto|scroll)/.test(cs.overflowX))return true;return /flex/.test(cs.display)&&!/column/.test(cs.flexDirection)&&cs.flexWrap==="nowrap"&&p.children.length>=3};window.samaiKeepBox=function(b){if(b.matches(".tk-band"))return true;for(var i=0;i<b.children.length;i++){var c=b.children[i];if(c.tagName.toLowerCase()==="svg"&&getComputedStyle(c).position==="absolute")return true}return false};</script>
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
@@ -759,16 +815,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 @media (max-width:1100px){
   .explorer{grid-template-columns:260px minmax(0,1fr)}
 }
-@media (max-width:860px){
-  .explorer{grid-template-columns:minmax(0,1fr)}
-  .ex-side,.ex-panel{min-width:0}
-  /* the list becomes one row of chips that scrolls sideways */
-  .ex-list{display:flex;gap:var(--space-2);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:var(--space-1)}
-  .ex-list::-webkit-scrollbar{display:none}
-  .ex-tab{flex:none;width:auto;white-space:nowrap;scroll-snap-align:start;background:var(--surface);border:1px solid var(--navy-100)}
-  .ex-panel,.q-body,.q-done{padding:var(--space-6)}
-  .q-head{padding:var(--space-4)}
-}
+@media (max-width:860px){.q-body,.q-done{padding:var(--space-6)}.q-head{padding:var(--space-4)}}@media (max-width:699px){.explorer{grid-template-columns:minmax(0,1fr)}.ex-side,.ex-panel{min-width:0}.ex-list{display:flex;gap:var(--space-2);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:var(--space-1)}.ex-list::-webkit-scrollbar{display:none}.ex-tab{flex:none;width:auto;white-space:nowrap;scroll-snap-align:start;background:var(--surface);border:1px solid var(--navy-100)}.ex-panel{padding:var(--space-6)}}
 @media (max-width:560px){
   .qcta{grid-template-columns:auto minmax(0,1fr);padding:var(--space-5)}
   .qcta .btn-on{grid-column:1/-1}
@@ -1152,19 +1199,8 @@ html{scroll-padding-top:calc(var(--header) + var(--toc) + var(--space-5))}
 
 /* ---- Lesson page: responsive ------------------------------------------------ */
 @media (max-width:1279px){.grid-3.makes{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:860px){
-  .stx-ex{grid-template-columns:minmax(0,1fr)}
-  .stx-ex .art{max-width:380px}
-}
-@media (max-width:860px){
-  :root{--toc:52px}
-  .toc-label{display:none}
-  .grid-3.makes{grid-template-columns:minmax(0,1fr)}
-  .around,.define,.stx-panel{padding:var(--space-6)}
-  .year{grid-template-columns:auto minmax(0,1fr);gap:var(--space-4)}
-  .year .go{display:none}
-  .year img{height:56px}
-}
+@media (max-width:699px){.stx-ex{grid-template-columns:minmax(0,1fr)}.stx-ex .art{max-width:380px}}
+@media (max-width:860px){:root{--toc:52px}.toc-label{display:none}.grid-3.makes{grid-template-columns:minmax(0,1fr)}.around,.define{padding:var(--space-6)}.year{grid-template-columns:auto minmax(0,1fr);gap:var(--space-4)}.year .go{display:none}.year img{height:56px}}@media (max-width:699px){.stx-panel{padding:var(--space-6)}}
 @media (max-width:560px){
   .around,.define,.stx-panel{padding:var(--space-5)}
   .define{grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
@@ -1235,15 +1271,7 @@ html{scroll-padding-top:calc(var(--header) + var(--toc) + var(--space-5))}
 .stx.can-scroll .stx-hint{display:inline-flex}
 .stx.is-last .stx-hint{opacity:0}
 .stx-nav{align-items:center}
-@media (min-width:861px) and (max-height:860px){
-  .stx{gap:var(--space-3)}
-  .stx-rail{padding:var(--space-2)}
-  .stx-line{top:calc(var(--space-2) + 22px)}
-  .stx-panel{padding:var(--space-5) var(--space-6)}
-  .stx-head{margin-bottom:var(--space-3)}
-  .stx-ex{margin-top:var(--space-4);padding:var(--space-4)}
-  .stx-nav{margin-top:var(--space-4);padding-top:var(--space-3)}
-}
+@media (min-width:700px) and (max-height:860px){.stx{gap:var(--space-3)}.stx-rail{padding:var(--space-2)}.stx-line{top:calc(var(--space-2) + 22px)}.stx-panel{padding:var(--space-5) var(--space-6)}.stx-head{margin-bottom:var(--space-3)}.stx-ex{margin-top:var(--space-4);padding:var(--space-4)}.stx-nav{margin-top:var(--space-4);padding-top:var(--space-3)}}
 
 /* ---- Illustrations `.ill` (lesson-art.js) -------------------------------------
    One family: white cards with a navy hairline, navy tints, the brand teal as the
@@ -1297,14 +1325,14 @@ html{scroll-padding-top:calc(var(--header) + var(--toc) + var(--space-5))}
 .stx-visual{display:grid;place-items:center;min-width:0;cursor:pointer}
 .stx-visual .ill{max-width:340px}
 .stx-visual .art{max-width:340px}
-@media (max-width:860px){.stx-body{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}.stx-visual{order:-1}.stx-visual .ill{max-width:300px}}
+@media (max-width:699px){.stx-body{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}.stx-visual{order:-1}.stx-visual .ill{max-width:300px}}
 /* uses: the card's icon is alive — the same 48px tile as every icon tile, its icon tells the kind of output */
 .live-tile{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:var(--radius-sm);background:var(--navy-50);border:1px solid var(--navy-100);transition:background var(--dur-2) var(--ease),border-color var(--dur-2) var(--ease)}
 .live-tile .ill{width:40px;height:40px}
 @media (hover:hover){.card.make:hover .live-tile{background:var(--surface);border-color:var(--navy-200)}}
 .make-head{gap:var(--space-4)}
 .make .make-label{margin-top:var(--space-1)}
-@media (min-width:861px) and (max-height:860px){.stx-panel{padding-top:var(--space-4);padding-bottom:var(--space-4)}.stx-body{gap:var(--space-5)}}
+@media (min-width:700px) and (max-height:860px){.stx-panel{padding-top:var(--space-4);padding-bottom:var(--space-4)}.stx-body{gap:var(--space-5)}}
 
 /* ---- v5: the example carries its scene; the use cards in three parts -------------
    Stage: text, then the example box — the example on one side, its scene on the
@@ -1313,8 +1341,8 @@ html{scroll-padding-top:calc(var(--header) + var(--toc) + var(--space-5))}
 .stx-ex-copy p{font-size:var(--fs-4);font-weight:500;line-height:1.95;color:var(--ink)}
 .stx-ex-scene{display:grid;place-items:center;min-width:0;cursor:pointer}
 .stx-ex-scene .ill,.stx-ex-scene .art{width:100%;max-width:320px}
-@media (max-width:860px){.stx-ex{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}.stx-ex-scene .ill{max-width:300px}}
-@media (min-width:861px) and (max-height:860px){.stx-ex{margin-top:var(--space-4);padding:var(--space-4) var(--space-5)}}
+@media (max-width:699px){.stx-ex{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}.stx-ex-scene .ill{max-width:300px}}
+@media (min-width:700px) and (max-height:860px){.stx-ex{margin-top:var(--space-4);padding:var(--space-4) var(--space-5)}}
 /* use card: name · scene (prompt → result) · examples, divided by hairlines; the scene stands on the card */
 .make{gap:0;padding:0}
 .make-head{padding:var(--space-5) var(--space-5) var(--space-4)}
@@ -1336,22 +1364,11 @@ html{scroll-padding-top:calc(var(--header) + var(--toc) + var(--space-5))}
 .stx-line i{width:calc(var(--p,0) * 100%)}
 .stx-hint{display:none}
 .is-stage .stx-hint{display:inline-flex}
-@media (min-width:861px){
-  .stx{grid-template-columns:200px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"rail panel" "nav panel";gap:var(--space-3) var(--space-5);align-items:stretch}
-  .stx-rail{display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-3);padding:var(--space-5) var(--space-4)}
-  .stx-step{flex-direction:row;justify-content:flex-start;gap:var(--space-3);width:100%}
-  .stx-step .yr{font-size:var(--fs-3)}
-  .stx-line{top:calc(var(--space-5) + 22px);bottom:calc(var(--space-5) + 22px);inset-inline-start:calc(var(--space-4) + 21px);inset-inline-end:auto;width:2px;height:auto}
-  .stx-line i{width:100%;height:calc(var(--p,0) * 100%);transition:height var(--dur-4) var(--ease)}
-  .stx-nav{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
-  .stx-nav .ex-step{justify-content:center;padding:0 var(--space-2)}
-  .stx-hint{grid-column:1/-1;justify-content:center;margin:0}
-  .stx-panel{display:flex;flex-direction:column;justify-content:center;padding:var(--space-6)}
-}
+@media (min-width:700px){.stx{grid-template-columns:200px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"rail panel" "nav panel";gap:var(--space-3) var(--space-5);align-items:stretch}.stx-rail{display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-3);padding:var(--space-5) var(--space-4)}.stx-step{flex-direction:row;justify-content:flex-start;gap:var(--space-3);width:100%}.stx-step .yr{font-size:var(--fs-3)}.stx-line{top:calc(var(--space-5) + 22px);bottom:calc(var(--space-5) + 22px);inset-inline-start:calc(var(--space-4) + 21px);inset-inline-end:auto;width:2px;height:auto}.stx-line i{width:100%;height:calc(var(--p,0) * 100%);transition:height var(--dur-4) var(--ease)}.stx-nav{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}.stx-nav .ex-step{justify-content:center;padding:0 var(--space-2)}.stx-hint{grid-column:1/-1;justify-content:center;margin:0}.stx-panel{display:flex;flex-direction:column;justify-content:center;padding:var(--space-6)}}
 .section.is-stage{display:flex;flex-direction:column;height:var(--stage-h);padding-block:var(--space-5);scroll-margin-top:calc(var(--space-5) * -1)}
 .section.is-stage .stx{flex:1;min-height:0}
 .section.is-stage .sec-lead{margin-bottom:var(--space-5)}
-@media (max-width:860px){.stx-nav{display:flex;justify-content:space-between;align-items:center}}
+@media (max-width:699px){.stx-nav{display:flex;justify-content:space-between;align-items:center}}
 
 /* ---- v7: prev / next inside the stage card (hint between them); the year rail runs the card's full height, narrower */
 .stx{grid-template-areas:"rail" "panel"}
@@ -1359,15 +1376,7 @@ html{scroll-padding-top:calc(var(--header) + var(--toc) + var(--space-5))}
 .stx-hint{margin-inline:auto}
 .stx-panel{display:flex;flex-direction:column}
 .stx-stack{margin-block:auto}
-@media (min-width:861px){
-  .stx{grid-template-columns:150px minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail panel"}
-  .stx-rail{padding:var(--space-6) var(--space-4)}
-  .stx-line{top:calc(var(--space-6) + 22px);bottom:calc(var(--space-6) + 22px)}
-  .stx-nav{display:flex;grid-template-columns:none}
-  .stx-nav .ex-step{padding:0 var(--space-4)}
-  .stx-hint{grid-column:auto}
-  .stx-panel{justify-content:flex-start}
-}
+@media (min-width:700px){.stx{grid-template-columns:150px minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail panel"}.stx-rail{padding:var(--space-6) var(--space-4)}.stx-line{top:calc(var(--space-6) + 22px);bottom:calc(var(--space-6) + 22px)}.stx-nav{display:flex;grid-template-columns:none}.stx-nav .ex-step{padding:0 var(--space-4)}.stx-hint{grid-column:auto}.stx-panel{justify-content:flex-start}}
 /* the stage's own padding (matches the fit check in the script), and a tighter card on short screens */
 .section.is-stage{padding-block:var(--space-3);scroll-margin-top:calc(var(--space-3) * -1)}
 @media (max-height:860px){
@@ -4171,10 +4180,7 @@ h1 .title-en{text-align:right}
 .pe-done{margin-top:var(--space-5)}
 .rc .rc-build{margin-top:var(--space-5)}
 /* the sideways list (≤860): long names (the trends) wrap inside a chip of a set width instead of stretching it */
-@media (max-width:860px){
-  .xp .ex-tab{white-space:normal;max-width:min(260px,70vw)}
-  .xp .ex-tab .t{line-height:1.5}
-}
+@media (max-width:699px){.xp .ex-tab{white-space:normal;max-width:min(260px,70vw)}.xp .ex-tab .t{line-height:1.5}}
 /* the concept box never changes height while it plays: the code area is the height of the longest file,
    and the site and its "not yet" message share one place */
 .u4-csim .ide-code{flex:0 0 262px;height:262px;min-height:0;overflow:hidden}
@@ -4939,11 +4945,7 @@ b,strong{font-weight:700}
 .bridge-line{border:1px solid var(--navy-150);border-inline-start:1px solid var(--navy-150)}
 .quiz.is-done{display:flex;flex-direction:column}
 .quiz.is-done .q-done{flex:1;display:flex;flex-direction:column;justify-content:center}
-@media (max-width:860px){
-  .ex-list.more-e{-webkit-mask-image:linear-gradient(to right,transparent,#000 48px);mask-image:linear-gradient(to right,transparent,#000 48px)}
-  .ex-list.more-s{-webkit-mask-image:linear-gradient(to left,transparent,#000 48px);mask-image:linear-gradient(to left,transparent,#000 48px)}
-  .ex-list.more-s.more-e{-webkit-mask-image:linear-gradient(to right,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,transparent,#000 48px,#000 calc(100% - 48px),transparent)}
-}
+@media (max-width:699px){.ex-list.more-e{-webkit-mask-image:linear-gradient(to right,transparent,#000 48px);mask-image:linear-gradient(to right,transparent,#000 48px)}.ex-list.more-s{-webkit-mask-image:linear-gradient(to left,transparent,#000 48px);mask-image:linear-gradient(to left,transparent,#000 48px)}.ex-list.more-s.more-e{-webkit-mask-image:linear-gradient(to right,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,transparent,#000 48px,#000 calc(100% - 48px),transparent)}}
 /* ---- the laptop's proportions (owner, 2026-10-12): a laptop is wider than tall ---- */
 @media (min-width:1101px){
   /* the lid nearly as wide as its deck, as on a real laptop (5.5% each side read as a narrow, tall screen) */
@@ -5508,7 +5510,7 @@ b,strong{font-weight:700}
 .q-step{flex:none;white-space:nowrap}
 .q-dots{flex:0 1 auto;min-width:0}
 .q-dots i{flex:0 1 24px;min-width:8px}
-@media (max-width:860px){.xp .ex-tab{max-width:min(260px,100%)}}
+@media (max-width:699px){.xp .ex-tab{max-width:min(260px,100%)}}
 .u-main,.u-title,.goal p,.take h3,.take p,.next-note p,.note-box>span,.bridge-line>span,.q-opt .t,.q-def,.refs .steps .txt,.ex-panel{min-width:0;overflow-wrap:break-word}
 /* the simulated application's composer: each control is one piece on one line; the row wraps when it has no room */
 .win-row{flex-wrap:wrap;row-gap:var(--space-2);min-width:0}
@@ -5575,15 +5577,7 @@ b,strong{font-weight:700}
 .tw{container:tw / inline-size}
 .tw-fw{container:twfw / inline-size}
 /* 1 · the list above the card: one row of the five numbers (each tab keeps its title as its name; the card shows it) */
-@media (max-width:860px){
-  .tw .ex-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible;padding-bottom:0;scroll-snap-type:none;-webkit-mask-image:none;mask-image:none}
-  .tw .ex-tab{position:relative;justify-content:center;gap:6px;width:auto;max-width:none;min-width:0;min-height:44px;padding:0 4px;white-space:nowrap}
-  .tw .ex-tab .t{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .tw .ex-tab .n{width:auto;height:auto;border:0;background:none;font-size:var(--fs-3);color:var(--ink)}
-  .tw .ex-tab[aria-selected="true"] .n{background:none;color:var(--on)}
-  .tw .ex-tab .ok{display:none}
-  .tw .ex-tab.seen .ok{display:inline-block}
-}
+@media (max-width:699px){.tw .ex-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible;padding-bottom:0;scroll-snap-type:none;-webkit-mask-image:none;mask-image:none}.tw .ex-tab{position:relative;justify-content:center;gap:6px;width:auto;max-width:none;min-width:0;min-height:44px;padding:0 4px;white-space:nowrap}.tw .ex-tab .t{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.tw .ex-tab .n{width:auto;height:auto;border:0;background:none;font-size:var(--fs-3);color:var(--ink)}.tw .ex-tab[aria-selected="true"] .n{background:none;color:var(--on)}.tw .ex-tab .ok{display:none}.tw .ex-tab.seen .ok{display:inline-block}}
 /* 2 · «السابق / التالي»: 44px targets */
 .tw .ex-step{min-height:44px}
 /* 3 · text first: the heading beside its icon, the paragraph under both at the full width */
@@ -5685,6 +5679,85 @@ b,strong{font-weight:700}
 @media (max-width:320px){
   :root{--gutter:10px;--band-y:24px;--space-3:10px;--space-4:10px;--space-5:12px;--space-6:14px;--space-7:20px;--space-8:24px}
 }
+/* ---- t196: the agent switcher on a phone — its choices share the row, each with room around its word ---- */
+@media (max-width:600px){
+  .win-agents{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+  .win-agent{flex:none;min-width:0;padding:6px 12px!important;text-align:center}
+  /* the side bar's buttons show their icon alone (their word is hidden): no gap kept for the word, the icon in the middle */
+  .realside .realnew,.settingsnav .setitem,.usim .realprofile,.usim .realbrand{gap:0!important}
+  /* icon-only buttons (their word is hidden by a zero font size): the window's «.usim i.fa-solid{font-size:inherit}»
+     outweighed their icon's own size, so the icon inherited zero and the settings bar showed empty */
+  .usim .setitem>i.fa-solid{font-size:14px!important}
+  .usim .realbrand>i.fa-solid{font-size:16px!important}
+  /* the projects' heading: stacked from its first frame as text first leaves it (icon, words, then «مشروع جديد» across),
+     instead of drawn in a row and stacked a moment later — the button no longer shows small and then grows */
+  .projecttitle,.project-title{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;column-gap:8px!important;row-gap:2px!important;align-items:center!important;justify-content:stretch!important}
+  .projecttitle>*,.project-title>*{grid-column:1/-1;max-width:100%;min-width:0}
+  /* (owner, 2026-10-29) the heading's icon rides on the title's own line, plain — no tile, no row of its own: the kicker
+     above the title stays on top, the description and the button take the width under it */
+  .projecttitle>div,.project-title>div{display:contents!important}
+  .projecttitle>.picon,.project-title>i{grid-column:1!important;grid-row:auto!important;width:auto!important;height:auto!important;min-width:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;font-size:16px!important;color:var(--text-primary)}
+  .projecttitle>.picon i{font-size:16px!important}
+  .projecttitle h4,.project-title h3{grid-column:2!important;margin:0!important}
+  .projecttitle p,.project-title small{grid-column:1/-1!important}
+  .project-title small{order:-1}
+  /* the same for every heading in a mock-up that text first stacked (icon tile on a row of its own above a title) */
+  .tour-screen .tf-stack:has(>.tf-text>:is(h3,h4,h5)){column-gap:8px!important;row-gap:2px!important}
+  .tour-screen .tf-stack:has(>.tf-text>:is(h3,h4,h5))>.tf-text{display:contents!important}
+  .tour-screen .tf-stack:has(>.tf-text>:is(h3,h4,h5))>.tf-ic{grid-column:1!important;grid-row:auto!important;align-self:center!important;width:auto!important;height:auto!important;min-width:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;font-size:16px!important;color:var(--text-primary)}
+  .tour-screen .tf-stack:has(>.tf-text>:is(h3,h4,h5))>.tf-ic i{font-size:16px!important}
+  .tour-screen .tf-stack:has(>.tf-text>:is(h3,h4,h5)) .tf-text>:is(h3,h4,h5){grid-column:2!important;margin:0!important}
+  .tour-screen .tf-stack:has(>.tf-text>:is(h3,h4,h5)) .tf-text>:not(h3,h4,h5){grid-column:1/-1!important}
+  .tour-screen .tf-stack:has(>.tf-text>:is(h3,h4,h5)) .tf-text>:has(~:is(h3,h4,h5)){order:-1}
+  /* the settings: their bar keeps its own height, the page under it takes the rest (it no longer stretches empty) */
+  .settingswrap{grid-template-rows:auto minmax(0,1fr)!important;align-content:start}
+  /* the capability chip beside the application's name says nothing more on a phone: it goes */
+  .win-top .usim-chip{display:none!important}
+}
+.t204-max-btn{display:none}
+@media (max-width:600px){
+  .quiz.is-gated{display:flex;flex-direction:column;height:max(380px,calc(100svh - var(--dv-top,111px) - 16px));overflow:hidden}
+  .quiz.is-gated>.q-head{flex:none}
+  .quiz.is-gated>.q-body{flex:1 1 0;min-height:0!important;overflow:hidden}
+  .quiz.is-gated .q-gate{place-items:center;padding-top:16px}
+  html.t204-lock,html.t204-lock body{overflow:hidden}
+  .quiz.t204-max{position:fixed;inset:0;z-index:200;width:auto;max-width:none;height:auto;margin:0;border:0;border-radius:0;box-shadow:none;overflow-y:auto;overscroll-behavior:contain;background:var(--surface);transform:none}
+  .quiz.t204-max>.q-head{position:sticky;top:0;z-index:6;flex-wrap:nowrap}
+  .quiz.t204-max>.q-head>.q-title{display:none}
+  .quiz.t204-max>.q-head>.q-meta{order:1;flex:1 1 auto;width:auto;min-width:0}
+  .quiz:not(.is-gated) .t204-max-btn{order:2;flex:none;display:grid;place-items:center;width:44px;height:44px;margin-inline-start:auto;padding:0;border:1px solid var(--navy-200);border-radius:12px;background:var(--surface);color:var(--text-primary);font-size:17px;cursor:pointer}
+  .quiz.t204-max.is-done .t204-max-btn{border:2px solid var(--brand-teal);color:var(--brand-teal);animation:t204Pulse 1.6s ease-out infinite}
+  .t204-max-btn:focus-visible{outline:2px solid var(--navy-800);outline-offset:2px}
+  .q-foot>.q-feed.tf-stack:not(.idle){display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;align-items:center!important;column-gap:8px!important;row-gap:4px!important}
+  .q-foot>.q-feed.tf-stack:not(.idle)>.tf-text{display:contents!important}
+  .q-foot>.q-feed.tf-stack:not(.idle)>.tf-ic{grid-column:1;grid-row:1;margin:0!important}
+  .q-foot>.q-feed.tf-stack:not(.idle)>.tf-text>strong{grid-column:2;grid-row:1}
+  .q-foot>.q-feed.tf-stack:not(.idle)>.tf-text>:not(strong){grid-column:1 / -1}
+  .cf-quiz .q-opt>.l{width:30px!important;height:30px!important;border-radius:50%!important;background:var(--navy-800)!important;color:var(--on)!important;font-size:15px!important;box-shadow:0 0 0 3px var(--surface),0 2px 6px #00133D33}
+}
+@keyframes t204Pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand-teal) 45%,transparent)}70%,100%{box-shadow:0 0 0 10px transparent}}
+@media (prefers-reduced-motion:reduce){.quiz.t204-max.is-done .t204-max-btn{animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--brand-teal) 22%,transparent)}}
+@media (max-width:600px){
+  .usim-still .win-top>.win-agents{display:none!important}
+}
+@media (max-width:600px){
+  :is(.ty-tabs, .tk-picks, .al-picks, .ac-tabs, .ac-apps, .tt-row, .lt-agents, .lt-tiles, #s-start .ev-moments, #s-gen .gx){padding-block:6px!important}
+  #s-reach .lt-agents,.lt .lt-agents.lt-agents{padding-bottom:0!important}
+  :is(.ty-tabs, .tk-picks, .al-picks, .ac-tabs, .ac-apps, .tt-row, .lt-agents, .lt-tiles, #s-start .ev-moments, #s-gen .gx)[data-t209-drag]{scroll-snap-type:none!important;cursor:grabbing;user-select:none}
+  :is(.ty-tabs, .tk-picks, .al-picks, .ac-tabs, .ac-apps, .tt-row, .lt-agents, .lt-tiles, #s-start .ev-moments, #s-gen .gx)[data-t209-drag] *{cursor:grabbing!important}
+}
+.bar{position:relative!important;top:auto!important}
+.bar.is-stuck{box-shadow:none!important}
+.toc{top:0!important}
+html{scroll-padding-top:calc(var(--toc) + var(--space-5))!important}
+:root{--dv-top:var(--toc)!important}
+@media (max-width:600px){
+  .ex-panel,.t218-swipe{touch-action:pan-y}
+  .ex-tab.t218-num{flex-direction:column!important;justify-content:center!important;gap:1px!important;padding-block:3px!important}
+  .ex-tab.t218-num>.ok{order:-1;margin:0!important;font-size:10px!important;line-height:1}
+}
+@media (max-width:600px){.t219-swipe{touch-action:pan-y}}
+header.bar{display:none!important}
 /* ==== SAMAI_POLISH_END ==== */
 </style>
 <script id="t179-resp-shared">
@@ -5741,7 +5814,7 @@ b,strong{font-weight:700}
   // a quiz decides for all its questions and answers at once (its lock() draws each in turn, then keeps the tallest)
   window.SAMAI_quizFit = function (box, walk) {
     box.classList.remove("tf-opts", "tf-feed", "tf-label");
-    if (box.matches(".cf-quiz, .agent-quiz, .kx-sort") || box.closest(SKIP)) return; // lessons' own quiz layouts
+    if (box.matches(".cf-quiz, .agent-quiz, .kx-sort") || box.closest(SKIP) || box.querySelector(".rc, .fb-sort, .cf, .ab, .kx-sort")) return; // (2026-11-20) a game with cards to drag keeps its layout // lessons' own quiz layouts
     var so = false, sf = false, sl = false;
     walk(function (kind) {
       if (kind === "ask") {
@@ -5802,12 +5875,35 @@ b,strong{font-weight:700}
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+<script id="t219-swipe">
+window.t219Swipe = function (el, go) {
+  var PHONE = matchMedia("(max-width:600px)");
+  var slides = function (n) { for (var e = n; e && e !== el; e = e.parentElement) { var o = getComputedStyle(e).overflowX; if ((o === "auto" || o === "scroll") && e.scrollWidth > e.clientWidth + 1) return true; } return false; };
+  var fire = function (dx, dy) { if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.4) return; go(dx > 0 ? 1 : -1); };
+  var tx = null, ty = 0;
+  el.addEventListener("touchstart", function (e) { if (!PHONE.matches || e.touches.length !== 1 || slides(e.target)) { tx = null; return; } tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener("touchend", function (e) { if (tx === null) return; var t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty; tx = null; fire(dx, dy); }, { passive: true });
+  el.addEventListener("touchcancel", function () { tx = null; });
+  var mx = null, my = 0;
+  el.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse" || e.button !== 0 || !PHONE.matches || slides(e.target)) return; mx = e.clientX; my = e.clientY; });
+  el.addEventListener("pointerup", function (e) { if (mx === null || e.pointerType !== "mouse") return; var dx = e.clientX - mx, dy = e.clientY - my; mx = null; fire(dx, dy); });
+  var acc = 0, lock = 0, tm = 0;
+  el.addEventListener("wheel", function (e) {
+    if (!PHONE.matches || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || slides(e.target)) return;
+    e.preventDefault(); if (Date.now() < lock) return;
+    acc += e.deltaX; clearTimeout(tm); tm = setTimeout(function () { acc = 0; }, 260);
+    if (Math.abs(acc) > 50) { var d = acc < 0 ? 1 : -1; acc = 0; lock = Date.now() + 700; go(d); }
+  }, { passive: false });
+  el.classList.add("t219-swipe");
+};
+</script>
 <style>
 /* ---- (2026-11-08) activity completion: counter in the lesson index + the list of what's left ---- */
-.acts-chip{flex:none;display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-soft);color:var(--text-primary);font:700 13px/1 inherit;cursor:pointer}
+/* (owner, 2026-11-17) the counter chip in the lesson index is hidden; the tracking behind it stays */
+.acts-chip{display:none}
 .acts-chip i{color:var(--brand-primary)}
 .acts-chip.is-all{border-color:var(--brand-teal);background:#EAF7F4}.acts-chip.is-all i{color:var(--brand-teal)}
-.toc-btn.acts-open .n{box-shadow:0 0 0 2px #F2B544}
+/* (owner, 2026-11-22) no yellow ring on a section whose activities are not finished: removed from every lesson */
 .toc-btn.acts-ok .n{box-shadow:0 0 0 2px var(--brand-teal)}
 .acts-box{margin-block:32px 8px;padding:20px 24px;border:1px solid var(--line);border-radius:16px;background:var(--surface-soft)}
 .acts-head{display:flex;align-items:center;gap:10px;color:var(--text-primary);font-size:16px}
@@ -5821,7 +5917,7 @@ b,strong{font-weight:700}
 .acts-go .n{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#FDF3E1;color:#A86A00;font-size:12.5px;font-weight:700}
 /* ---- end (2026-11-08) ---- */
 </style>
-</head>
+<style id="samai-phone-fit">@media (max-width:600px){.tour .tour-screen.pt-desk:not(.is-asking)>.pt-app{min-height:450px}}</style></head>
 <body>
 
 <header class="bar">
@@ -5856,8 +5952,8 @@ b,strong{font-weight:700}
 
 <!-- SAMAI_PAGE_NAV_START -->
 <nav class="container samai-page-nav" aria-label="التنقل بين صفحات البرنامج">
-  <a class="samai-page-nav__button" href="U6_L0.html" rel="prev" aria-label="السابق: سماي 2 — الوحدة 6: تبنّي الذكاء الاصطناعي في قطاع الرياضة"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span>السابق</span></a>
-  <a class="samai-page-nav__button samai-page-nav__button--next" href="U6_L2.html" rel="next" aria-label="التالي: سماي 2 — الوحدة 6 · الدرس 2: المشروع الختامي"><span>التالي</span><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+  <a class="samai-page-nav__button" href="U06_L00.html" rel="prev" aria-label="السابق: سماي 2 — الوحدة 6: تبنّي الذكاء الاصطناعي في قطاع الرياضة"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span>السابق</span></a>
+  <a class="samai-page-nav__button samai-page-nav__button--next" href="U06_L02.html" rel="next" aria-label="التالي: سماي 2 — الوحدة 6 · الدرس 2: المشروع الختامي"><span>التالي</span><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
 </nav>
 <!-- SAMAI_PAGE_NAV_END -->
 
@@ -5915,7 +6011,7 @@ const CONTENT = {
        {
         "k": "specialist",
         "num": "الاتجاه 02",
-        "title": "من روبوت محادثة عام إلى مساعد رياضي متخصّص",
+        "title": "من بوت محادثة عام إلى مساعد رياضي متخصّص",
         "text": "مساعد يعمل على بيانات المباريات والتدريب الرسمية ويُرجع كل استنتاج إلى مصدره، بدل إجابات عامة يصعب التحقق منها",
         "rows": [
          {
@@ -6223,7 +6319,7 @@ const PROGRAMME = {
   title: "الذكاء الاصطناعي في قطاع الرياضة",
   icons: ["compass", "wand-magic-sparkles", "gauge-high", "gears", "shield-halved", "seedling"], // its units, as on the welcome page
   // every unit and its lessons, as on the programme page — one station per lesson on the ring
-  units: [{"title":"الذكاء الاصطناعي في قطاع الرياضة","lessons":["ما هو الذكاء الاصطناعي؟","كيف تعمل تطبيقات الذكاء الاصطناعي؟","الذكاء الاصطناعي في قطاع الرياضة"]},{"title":"قدرات وحدود الذكاء الاصطناعي","lessons":["قدرات تطبيقات الذكاء الاصطناعي","قدرات نماذج الذكاء الاصطناعي","قدرات وكلاء الذكاء الاصطناعي"]},{"title":"رفع الإنتاجية بالذكاء الاصطناعي","lessons":["هندسة الأوامر (Prompt Engineering)","الإنتاجية باستخدام تطبيقات الذكاء الاصطناعي","اختيار تطبيق الذكاء الاصطناعي المناسب للمهمة"]},{"title":"الأتمتة والبرمجة التوليدية","lessons":["أتمتة المهام","البرمجة التوليدية"]},{"title":"الاستخدام المسؤول للذكاء الاصطناعي","lessons":["مبادئ أخلاقيات الذكاء الاصطناعي","التعامل مع البيانات عند استخدام الذكاء الاصطناعي","مراجعة المخرجات والتحقق من الجودة"]},{"title":"تبنّي الذكاء الاصطناعي في قطاع الرياضة","lessons":["إلى أين يتّجه الذكاء الاصطناعي في قطاع الرياضة؟","المشروع الختامي"]}],
+  units: [{"title":"الذكاء الاصطناعي في قطاع الرياضة","lessons":["ما هو الذكاء الاصطناعي؟","كيف تعمل تطبيقات الذكاء الاصطناعي؟","الذكاء الاصطناعي في قطاع الرياضة"]},{"title":"قدرات وحدود الذكاء الاصطناعي","lessons":["قدرات تطبيقات الذكاء الاصطناعي","قدرات نماذج الذكاء الاصطناعي","قدرات وكلاء الذكاء الاصطناعي"]},{"title":"رفع الإنتاجية بالذكاء الاصطناعي","lessons":["هندسة الأوامر (Prompt Engineering)","الإنتاجية باستخدام تطبيقات الذكاء الاصطناعي","اختيار تطبيق الذكاء الاصطناعي المناسب للمهمة"]},{"title":"الأتمتة والبرمجة بالتوجيه","lessons":["أتمتة المهام","البرمجة بالتوجيه"]},{"title":"الاستخدام المسؤول للذكاء الاصطناعي","lessons":["مبادئ أخلاقيات الذكاء الاصطناعي","التعامل مع البيانات عند استخدام الذكاء الاصطناعي","مراجعة المخرجات والتحقق من الجودة"]},{"title":"تبنّي الذكاء الاصطناعي في قطاع الرياضة","lessons":["إلى أين يتّجه الذكاء الاصطناعي في قطاع الرياضة؟","المشروع الختامي"]}],
 };
 const UNIT = { module: CONTENT.module, title: PROGRAMME.units[CONTENT.module - 1].title, lessons: PROGRAMME.units[CONTENT.module - 1].lessons.map((title) => ({ title })) };
 // 0 = the unit overview; 1, 2, 3 … = that lesson of the unit (lights its station on the ring)
@@ -6409,7 +6505,8 @@ Object.assign(ILL, (() => {
   const op = (v, kt, d) => `<animate attributeName="opacity" values="${v}" keyTimes="${kt}" dur="${d}s" ${R}/>`;
   const sc = (v, kt, d) => `<animateTransform attributeName="transform" type="scale" values="${v}" keyTimes="${kt}" dur="${d}s" ${R}/>`;
   const at = (x, y, anim, body) => `<g transform="translate(${x} ${y})"><g>${anim}${body}</g></g>`;
-  const k = (...t) => t.map((x) => +x.toFixed(3)).join(";");
+  const k = (...t) => { let lo = 0; return t.map((x) => (lo = Math.min(1, Math.max(lo, +x.toFixed(3))))).join(";"); }; // (2026-11-22) keyTimes stay within 0…1, rising
+  const kv = (...t) => t.map((x) => +x.toFixed(3)).join(";"); // (2026-12-01) scale values keep their overshoot and their return to 0: only keyTimes are clamped
   // visible from a to b (fading in/out over f) within a loop of d seconds
   const span = (a, b, d, f = .03) => op("0;0;1;1;0;0", k(0, a, a + f, b, b + f, 1), d);
   // a path that draws itself from a to a + t and stays until b (pathLength = 1)
@@ -6428,13 +6525,13 @@ Object.assign(ILL, (() => {
     <circle class="c-ink" cx="212" cy="15" r="3"/><circle class="c-line" cx="202" cy="15" r="3"/><circle class="c-line" cx="192" cy="15" r="3"/><rect class="c-tint" x="26" y="13" width="40" height="4" rx="2"/>
     <rect class="c-soft" x="174" y="31" width="44" height="76" rx="6"/><rect class="c-card" x="179" y="36" width="34" height="11" rx="4"/>
     <rect class="c-line" x="183" y="56" width="26" height="4" rx="2"/><rect class="c-line" x="187" y="66" width="22" height="4" rx="2"/><rect class="c-line" x="185" y="76" width="24" height="4" rx="2"/>
-    ${at(164, 38, sc(k(0, 0, 1, 1, 0, 0), k(0, .04, .11, .9, .96, 1), D), `<rect class="c-ink" x="-62" y="-8" width="62" height="16" rx="8"/><rect class="c-on" x="-52" y="-1.5" width="42" height="3" rx="1.5"/>`)}
+    ${at(164, 38, sc(kv(0, 0, 1, 1, 0, 0), k(0, .04, .11, .9, .96, 1), D), `<rect class="c-ink" x="-62" y="-8" width="62" height="16" rx="8"/><rect class="c-on" x="-52" y="-1.5" width="42" height="3" rx="1.5"/>`)}
     <g opacity="0">${span(.14, .34, D)}${[36, 44, 52].map((x, i) => `<circle class="c-mid" cx="${x}" cy="58" r="3">${op("1;.25;1", "0;.5;1", .9)}<animate attributeName="cy" values="58;54;58" keyTimes="0;.5;1" dur=".9s" begin="${(i * .15).toFixed(2)}s" ${R}/></circle>`).join("")}</g>
-    ${at(26, 50, sc(k(0, 0, 1, 1, 0, 0), k(0, .36, .42, .9, .96, 1), D), `<rect class="c-panel" x="0" y="0" width="112" height="38" rx="8"/>${spark(102, 11, .75)}
+    ${at(26, 50, sc(kv(0, 0, 1, 1, 0, 0), k(0, .36, .42, .9, .96, 1), D), `<rect class="c-panel" x="0" y="0" width="112" height="38" rx="8"/>${spark(102, 11, .75)}
       ${[[11, 70, "c-ink", .44], [20, 82, "c-mid", .53], [29, 54, "c-mid", .62]].map(([y, w, c, t]) => at(92, y, sc("0 1;0 1;1 1;1 1", k(0, t, t + .09, 1), D), `<rect class="${c}" x="${-w}" y="-2" width="${w}" height="4" rx="2"/>`)).join("")}`)}
     <rect class="c-soft" x="26" y="94" width="140" height="13" rx="6.5"/>
     <rect class="c-ink" x="150" y="97" width="1.5" height="7" rx=".75">${op("1;1;0;0;1", "0;.45;.5;.95;1", 1)}</rect>
-    ${at(34, 100.5, sc(k(1, 1, 1.35, 1, 1), k(0, .01, .04, .08, 1), D), `<circle class="c-ink" r="5.5"/><path class="s-on" d="M2 0 H-2.5 M0 -2.5 L-2.5 0 L0 2.5"/>`)}`, 4.9); };
+    ${at(34, 100.5, sc(kv(1, 1, 1.35, 1, 1), k(0, .01, .04, .08, 1), D), `<circle class="c-ink" r="5.5"/><path class="s-on" d="M2 0 H-2.5 M0 -2.5 L-2.5 0 L0 2.5"/>`)}`, 4.9); };
 
   /* ---- the agent: takes the request, plans, then does it step by step ---- */
   const pAgent = () => { const D = 7.2, steps = [32, 60, 88]; return svg(`
@@ -6447,7 +6544,7 @@ Object.assign(ILL, (() => {
     ${steps.map((y, i) => { const t = .4 + i * .15; return `<path class="s-line" d="M110 62 C100 62 100 ${y} 94 ${y}"/>
       <path class="s-acc" d="M110 62 C100 62 100 ${y} 94 ${y}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.05" style="stroke-width:2">${draw(t, .05, .93, D)}</path>
       <rect class="c-line" x="22" y="${y - 2}" width="44" height="4" rx="2"/>
-      ${at(66, y, sc(k(0, 0, 1, 1, 0, 0).split(";").map((s) => s + " 1").join(";"), k(0, t + .05, t + .11, .93, .96, 1), D), `<rect class="c-ink" x="-44" y="-2" width="44" height="4" rx="2"/>`)}
+      ${at(66, y, sc(kv(0, 0, 1, 1, 0, 0).split(";").map((s) => s + " 1").join(";"), k(0, t + .05, t + .11, .93, .96, 1), D), `<rect class="c-ink" x="-44" y="-2" width="44" height="4" rx="2"/>`)}
       <circle class="c-tint" cx="80" cy="${y}" r="7"/>
       <g opacity="0">${span(t + .05, .93, D)}<circle class="c-acc" cx="80" cy="${y}" r="7"/>${tick(80, y)}</g>`; }).join("")}`, 6.4); };
 
@@ -6500,7 +6597,8 @@ Object.assign(ILL, (() => {
    Teal = what the system does; a dot carries the work; nothing crosses a word. */
 Object.assign(ILL, (() => {
   const R = 'repeatCount="indefinite"';
-  const k = (...t) => t.map((x) => +x.toFixed(3)).join(";");
+  const k = (...t) => { let lo = 0; return t.map((x) => (lo = Math.min(1, Math.max(lo, +x.toFixed(3))))).join(";"); }; // (2026-11-22) keyTimes stay within 0…1, rising
+  const kv = (...t) => t.map((x) => +x.toFixed(3)).join(";"); // (2026-12-01) scale values keep their overshoot and their return to 0: only keyTimes are clamped
   const op = (v, kt, d) => `<animate attributeName="opacity" values="${v}" keyTimes="${kt}" dur="${d}s" ${R}/>`;
   const sc = (v, kt, d) => `<animateTransform attributeName="transform" type="scale" values="${v}" keyTimes="${kt}" dur="${d}s" ${R}/>`;
   const tr = (v, kt, d) => `<animateTransform attributeName="transform" type="translate" values="${v}" keyTimes="${kt}" dur="${d}s" ${R}/>`;
@@ -6514,7 +6612,7 @@ Object.assign(ILL, (() => {
   // the dot that carries the work along a path, from a to b
   const ride = (p, a, b, d, r = 4.5) => `<circle class="c-acc" r="${r}" opacity="0">${op("0;0;1;1;0;0", k(0, a - .01, a, b, b + .01, 1), d)}<animateMotion path="${p}" keyPoints="0;0;1;1" keyTimes="${k(0, a, b, 1)}" calcMode="linear" dur="${d}s" ${R}/></circle>`;
   // appears at a with a small overshoot, stays until b
-  const pop = (a, b, d) => sc(k(0, 0, 1.15, 1, 1, 0, 0), k(0, a, a + .03, a + .05, b, b + .02, 1), d);
+  const pop = (a, b, d) => sc(kv(0, 0, 1.15, 1, 1, 0, 0), k(0, a, a + .03, a + .05, b, b + .02, 1), d);
   // a written line grows from its start (the right) between a and a + t, and stays until b
   const grow = (a, t, b, d) => sc("0 1;0 1;1 1;1 1;0 1;0 1", k(0, a, a + t, b, b + .02, 1), d);
   // arrives from the right at a, stays until b
@@ -6538,7 +6636,7 @@ Object.assign(ILL, (() => {
       <text x="30" y="38" ${T11}>يُقبل</text><text x="30" y="110" ${T11}>يُرفض</text>
       ${request(.02, .46)}${request(.52, .95)}
       ${ride(feed, .09, .15, D)}${ride(feed, .59, .65, D)}
-      ${at(170, 70, sc(k(1, 1, 1.05, 1, 1, 1.05, 1, 1), k(0, .15, .19, .23, .65, .69, .73, 1), D), `<path class="c-dia" d="${dia}"/>
+      ${at(170, 70, sc(kv(1, 1, 1.05, 1, 1, 1.05, 1, 1), k(0, .15, .19, .23, .65, .69, .73, 1), D), `<path class="c-dia" d="${dia}"/>
         <path class="s-acc" d="${dia}" style="stroke-width:2.5" opacity="0">${op("0;0;1;1;0;0;1;1;0;0", k(0, .15, .17, .24, .26, .65, .67, .74, .76, 1), D)}</path>
         <text x="0" y="-3" ${T11}>الرصيد</text><text x="0" y="12" ${T11}>كافٍ؟</text>`)}
       ${line("s-acc", yes, .24, .08, .46, D)}${ride(yes, .24, .32, D)}
@@ -6634,7 +6732,8 @@ Object.assign(ILL, (() => {
    fills); code is typed left to right, indented; tasks: several kinds of input (text, image, sound) meet in one place
    and become one deliverable (the original's own idea). The six cards start half a second apart, a wave across the grid. */
 Object.assign(ILL, (() => {
-  const k = (...t) => t.map((x) => +x.toFixed(3)).join(";");
+  const k = (...t) => { let lo = 0; return t.map((x) => (lo = Math.min(1, Math.max(lo, +x.toFixed(3))))).join(";"); }; // (2026-11-22) keyTimes stay within 0…1, rising
+  const kv = (...t) => t.map((x) => +x.toFixed(3)).join(";"); // (2026-12-01) scale values keep their overshoot and their return to 0: only keyTimes are clamped
   const D = 6, END = .9; // a loop of 6 s; the result holds until END, then everything rests
   // every scene's animations, started o seconds early
   const kit = (o) => {
@@ -6646,7 +6745,7 @@ Object.assign(ILL, (() => {
     const span = (a, b, f = .02) => op("0;0;1;1;0;0", k(0, a, a + f, b, b + f, 1));
     // a line (or a bar) grows from its anchor between a and a + t, stays until b
     const grow = (a, t, b, axis = "x") => sc(axis === "x" ? "0 1;0 1;1 1;1 1;0 1;0 1" : "1 0;1 0;1 1;1 1;1 0;1 0", k(0, a, a + t, b, b + .03, 1));
-    const pop = (a, b) => sc(k(0, 0, 1.15, 1, 1, 0, 0), k(0, a, a + .03, a + .05, b, b + .03, 1));
+    const pop = (a, b) => sc(kv(0, 0, 1.15, 1, 1, 0, 0), k(0, a, a + .03, a + .05, b, b + .03, 1));
     const ride = (p, a, b, r = 3.5) => `<circle class="c-acc" r="${r}" opacity="0">${op("0;0;1;1;0;0", k(0, a - .01, a, b, b + .01, 1))}<animateMotion path="${p}" keyPoints="0;0;1;1" keyTimes="${k(0, a, b, 1)}" calcMode="linear" dur="${D}s" ${R}/></circle>`;
     return { op, sc, tr, at, span, grow, pop, ride };
   };
@@ -6659,7 +6758,7 @@ Object.assign(ILL, (() => {
   const composer = (K) => `<rect class="c-card" x="188" y="18" width="84" height="28" rx="14"/>
     ${K.at(262, 32, K.grow(.04, .16, END), `<rect class="c-ink" x="-46" y="-2" width="46" height="4" rx="2"/>`)}
     <rect class="c-ink" x="263" y="27" width="1.6" height="10" rx=".8" opacity="0">${K.op("0;0;1;1;0;0", k(0, .02, .03, .2, .21, 1))}${K.tr("0 0;0 0;-46 0;-46 0;0 0", k(0, .04, .2, END, 1))}</rect>
-    ${K.at(202, 32, K.sc(k(1, 1, .84, 1, 1), k(0, .23, .245, .27, 1)), `<circle class="c-tint" r="9"/><path class="c-mid" d="${plane}"/>
+    ${K.at(202, 32, K.sc(kv(1, 1, .84, 1, 1), k(0, .23, .245, .27, 1)), `<circle class="c-tint" r="9"/><path class="c-mid" d="${plane}"/>
       <g opacity="0">${K.span(.2, END)}<circle class="c-ink" r="9"/><path class="c-on" d="${plane}"/></g>`)}`;
   // the generation mark, at the result's corner, when it is done
   const done = (K, x, y) => K.at(x, y, K.pop(.7, END), spark(.95));
@@ -6678,7 +6777,7 @@ Object.assign(ILL, (() => {
     <clipPath id="${id}"><rect x="28" y="6" width="84" height="52" rx="7"/></clipPath>
     <rect class="c-soft" x="28" y="6" width="84" height="52" rx="7" style="stroke:var(--navy-200);stroke-width:1.5"/>
     <g clip-path="url(#${id})">${tiles}
-      <g opacity="0">${K.op("0;0;1;1;0;0", k(0, .42, .58, END, END + .04, 1))}${K.at(70, 32, K.sc(k(1.08, 1.08, 1, 1, 1.08), k(0, .42, .62, END, 1)), `<g transform="translate(-70 -32)">
+      <g opacity="0">${K.op("0;0;1;1;0;0", k(0, .42, .58, END, END + .04, 1))}${K.at(70, 32, K.sc(kv(1.08, 1.08, 1, 1, 1.08), k(0, .42, .62, END, 1)), `<g transform="translate(-70 -32)">
         <rect class="c-tint" x="28" y="6" width="84" height="52"/><path class="c-line" d="M28 58 L48 40 L60 50 L74 36 L94 52 L112 44 L112 58Z"/><path class="c-mid" d="M28 58 L54 34 L72 50 L84 41 L112 58Z"/></g>`)}</g>
       ${K.at(50, 21, K.pop(.6, END), `<circle class="c-acc" r="6"/>`)}</g>
     ${done(K, 112, 7)}`, .5); };
@@ -6701,7 +6800,7 @@ Object.assign(ILL, (() => {
       <g>${K.tr("0 0;0 0;-25 -5;-50 0;-50 0;0 0", k(0, .48, .66, .84, END, 1))}<circle class="c-acc" cx="96" cy="20" r="5"/></g></g>
     <rect x="36" y="51" width="68" height="3" rx="1.5" fill="#FFFFFF33"/>
     ${K.at(104, 52.5, K.grow(.48, .36, END), `<rect class="c-acc" x="-68" y="-1.5" width="68" height="3" rx="1.5"/>`)}
-    ${K.at(70, 29, K.sc(k(0, 0, 1, 1, .7, .7), k(0, .36, .42, .46, .5, 1)) + K.op("0;0;1;1;0;0", k(0, .36, .4, .46, .5, 1)), `<circle class="c-on" r="9"/><path class="c-ink" d="M-3 -5 L5 0 L-3 5Z"/>`)}
+    ${K.at(70, 29, K.sc(kv(0, 0, 1, 1, .7, .7), k(0, .36, .42, .46, .5, 1)) + K.op("0;0;1;1;0;0", k(0, .36, .4, .46, .5, 1)), `<circle class="c-on" r="9"/><path class="c-ink" d="M-3 -5 L5 0 L-3 5Z"/>`)}
     ${done(K, 112, 7)}`, 1.5); };
 
   /* ---- code: typed left to right (code reads LTR, even here), indented, its keywords marked ---- */
@@ -6726,7 +6825,7 @@ Object.assign(ILL, (() => {
     ${Y.map((y, i) => `<rect class="c-card" x="214" y="${y - 8.5}" width="56" height="17" rx="6"/>${chip[i]}
       <rect class="s-acc" x="214" y="${y - 8.5}" width="56" height="17" rx="6" style="stroke-width:1.8" opacity="0">${K.span(A[i] - .02, A[i] + .08)}</rect>`).join("")}
     <circle class="c-card" cx="150" cy="32" r="6"/>
-    ${K.at(150, 32, K.sc(k(0, 0, .5, .5, .78, .78, 1, 1, 0, 0), k(0, A[0] + .1, A[0] + .12, A[1] + .1, A[1] + .12, A[2] + .1, A[2] + .12, END, END + .03, 1)), `<circle class="c-acc" r="6"/>`)}
+    ${K.at(150, 32, K.sc(kv(0, 0, .5, .5, .78, .78, 1, 1, 0, 0), k(0, A[0] + .1, A[0] + .12, A[1] + .1, A[1] + .12, A[2] + .1, A[2] + .12, END, END + .03, 1)), `<circle class="c-acc" r="6"/>`)}
     <rect class="c-card" x="40" y="5" width="68" height="54" rx="7"/>
     ${[[17, 46, "c-ink"], [28, 54, "c-line"], [38, 48, "c-line"], [48, 32, "c-line"]].map(([y, w, c], i) => K.at(100, y, K.grow(.44 + i * .07, .06, END), `<rect class="${c}" x="${-w}" y="-2" width="${w}" height="4" rx="2"/>`)).join("")}
     ${done(K, 108, 6)}`, 2.5); };
@@ -7347,7 +7446,7 @@ const BLOCKS_MORE = {
   // use cases by beneficiary: a tab per beneficiary, the open one's intro and cases beneath
   beneficiaries(d) {
     // each example its own icon (the tray's rule: an Arabic example its own icon, else its case's)
-    const USE_ICON = {};
+    const USE_ICON = {"تقييم الأداء عن بُعد":"video","مقارنة الأداء بمعايير موحّدة":"scale-balanced","ترشيح المواهب للمراجعة":"star","توسيع نطاق اكتشاف المواهب":"map-location-dot","متابعة التحمل التدريبي":"stopwatch","رصد مؤشرات الإجهاد":"battery-quarter","اقتراح خطط التعافي":"bed","تحليل الأداء التدريبي":"chart-line","حجز المنشآت الرياضية":"calendar-check","التسجيل في البرامج الرياضية":"user-plus","الرد الآلي على الاستفسارات":"robot","إرشاد الزوار في الفعاليات الرياضية":"signs-post","إعداد التقارير ما بعد المباراة":"file-lines","مقارنة الأداء":"code-compare","تحليل أداء المنافس":"chess-knight","استخراج لقطات للمراجعة الفنية":"film","إعداد برنامج تدريبي أسبوعي":"calendar-week","تدرّج شدة التمارين":"stairs","توزيع الجهد التدريبي":"sliders","إعداد برامج تدريبية للفئات السنية":"children","إعداد تقارير الإدارة الفنية":"file-signature","تلخيص اجتماعات الجهاز الفني":"users-rectangle","تقارير تطور الناشئين":"arrow-trend-up","صياغة رسائل لأولياء الأمور":"envelope","إعداد خطة تشغيل الفعالية":"clipboard-list","التحقق من جاهزية الموقع":"location-dot","تحديد المسؤوليات والمهام للفريق":"people-group","التخطيط للاستجابة للطوارئ":"truck-medical","تحليل نسب إشغال المنشآت":"chart-pie","تحديد أوقات الذروة":"clock","جدولة أعمال الصيانة":"screwdriver-wrench","توزيع استخدام المرافق":"table-cells","تحليل استطلاعات الحضور":"square-poll-vertical","إعداد تقارير ما بعد الفعالية":"file-lines","صياغة رسائل إرشادية للجمهور":"bullhorn","رصد الملاحظات المتكررة":"comments","إعداد مصفوفة مقارنة دولية":"globe","تحديد الفجوات التنظيمية":"magnifying-glass","اقتراح صيغ بديلة للمواد":"pen-to-square","إعداد ملخص تنفيذي للتعديلات":"file-signature","إعداد قائمة بالمستندات الناقصة":"file-circle-exclamation","التحقق من استيفاء المتطلبات":"clipboard-check","صياغة إشعار باستكمال النواقص":"envelope-open-text","متابعة حالة الطلب":"hourglass-half","إعداد مصفوفة الامتثال":"table-list","تحليل مؤشرات الحوكمة":"gauge-high","تحديد أولويات المتابعة":"list-ol","إعداد تقارير متابعة دورية":"calendar-days"};
     const panels = d.groups.map((g, i) => el("div", { class: "who-panel", role: "tabpanel", id: `who-${i}`, "aria-labelledby": `who-tab-${i}`, tabindex: "0" },
       el("p", { class: "who-intro" }, rich(g.intro)),
       el("ul", { class: "grid-3 who-cases" }, g.cases.map((c) => el("li", { class: "card use" },
@@ -7918,7 +8017,7 @@ Object.assign(BLOCKS_MORE, {
     // the model the question goes to is the composer's model chip (as in every window of the application)
     const setTop = (m) => top.replaceChildren(el("span", { text: m ? `${d.modelWord} ${m.n}` : d.pickLabel }), icon("chevron-down"));
     // the question waits in the field (something to send: the send is navy) until a model sends it; then the field is empty
-    const setField = (sent) => { field.replaceChildren(sent ? el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." }) : el("span", { class: "win-text", text: d.question })); sendIc.classList.toggle("is-ready", !sent); };
+    const setField = (sent) => { field.replaceChildren(sent ? el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." }) : el("span", { class: "win-text", text: d.question })); sendIc.classList.toggle("is-ready", !sent); };
     setTop(null); setField(false);
     const question = () => el("div", { class: "rmsg user" }, el("div", { class: "rtext" }, el("p", { text: d.question })), el("span", { class: "ravatar" }, icon("user")));
     // the head of the reply: writing / thinking (with its steps as they finish), then the time it took
@@ -8293,7 +8392,7 @@ Object.assign(BLOCKS_MORE, {
         el("span", { class: "win-agents", "aria-hidden": "true" }, el("span", { class: "win-agent is-on", text: "محادثة" }), el("span", { class: "win-agent", text: "عمل" })), el("span", { class: "ax-ctx", text: d.chat })),
       el("div", { class: "gf-body" },
         el("div", { class: "win-msg is-me" }, el("span", { class: "win-msg-files" }, el("span", { class: "win-file" }, icon("paperclip"), el("span", { text: d.file }))), el("p", { text: d.prompt }))),
-      el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane")))));
+      el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane")))));
     // both wordings of the counter share one cell (only one is seen), so nothing moves when it changes
     const labels = d.labels.map((t, k) => el("span", { class: k ? "" : "is-on", text: t })), label = el("span", { class: "gf-count-l" }, labels);
     const count = el("div", { class: "gf-count" }, el("b", { text: d.count }), label);
@@ -8950,7 +9049,7 @@ Object.assign(BLOCKS_MORE, {
     const menu = el("div", { class: "win-menu", "data-tour-include": "" }, el("small", { class: "win-menu-title", text: modelLabel }),
       d.models.map((m, i) => el("span", { class: i ? "win-item" : "win-item is-on" }, el("span", { text: m }), i ? null : icon("check"))));
     const modelChip = el("span", { class: "win-ctl win-pick pt-model", "data-part": "model" }, el("span", { class: "pt-mlabel", text: modelLabel }), el("b", { text: d.models[0] }), icon("chevron-down"), menu);
-    const input = el("div", { class: "win-field pt-field", "data-part": "input" }, inFile, promptText, el("span", { class: "win-placeholder pt-ph", text: "اكتب الأمر هنا.." }));
+    const input = el("div", { class: "win-field pt-field", "data-part": "input" }, inFile, promptText, el("span", { class: "win-placeholder pt-ph", text: "اكتب الأمر هنا..." }));
     const send = el("span", { class: "win-send", "data-part": "send", title: W.send }, icon("paper-plane"));
     const modes = W.modes.map((m, i) => el("span", { class: `win-agent${i ? "" : " is-on"}`, text: m }));
     const win = el("div", { class: "win ps-win pt-win", "data-part": "app" },
@@ -9337,7 +9436,7 @@ function turnAll(cards, seen) {
   });
   return { btn, paint };
 }
-function pressHint({ host, targets, every = 10000, first = every, max = Infinity, act, hold = 0, done, armed = true, mount = document.body }) {
+function pressHint({ host, targets, every = 10000, first = every, max = Infinity, act, hold = 0, done, armed = true, mount = document.body }) { if (matchMedia("(max-width:600px)").matches) { every = Math.min(every, 5000); first = Math.min(first, 500); }
   // `mount`: where the hand lives — inside a tour's root, so it shows in the tour's full screen too (the browser
   // shows only the full-screen element there)
   const hand = el("span", { class: "auto-hand is-fixed", "aria-hidden": "true" }, icon("hand-pointer"));
@@ -9405,7 +9504,7 @@ function pressHint({ host, targets, every = 10000, first = every, max = Infinity
   return { start() { started = true; if (seen) wake(); }, stop() { started = false; off(); clearTimeout(timer); } };
 }
 // a drag shown by the hand (2026-10-14): see pressHint — the same hand, the same rhythm, for "drag this there"
-function dragHint({ host, from, to, every = 9000, first = 900, done, armed = true, mount = document.body, ghost = true, dur = 1300 }) {
+function dragHint({ host, from, to, every = 9000, first = 900, done, armed = true, mount = document.body, ghost = true, dur = 1300 }) { if (matchMedia("(max-width:600px)").matches) { every = Math.min(every, 5000); first = Math.min(first, 500); }
   const hand = el("span", { class: "auto-hand is-fixed is-drag", "aria-hidden": "true" }, icon("hand-pointer"));
   mount.append(hand);
   let started = armed, seen = false, firstTime = true, timer = 0, raf = 0, copy = null, sc = 1, missed = false, still = 0, moved = -1e9, waiting = false;
@@ -9916,7 +10015,7 @@ Object.assign(BLOCKS_MORE, {
         el("div", { class: "win-msg is-me ic-ubub" }, el("p", { text: d.user.text })),
         el("div", { class: "ic-turn is-ai ax-ai" }, el("span", { class: "win-bot-ic", "aria-hidden": "true" }, icon("wand-magic-sparkles")),
           el("div", { class: "ax-ai-b" }, el("em", { class: "ax-meta", text: d.ai.meta }), answer)),
-        el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا.." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane"))))));
+        el("div", { class: "win-composer ax-composer", "aria-hidden": "true" }, el("div", { class: "win-field" }, el("span", { class: "win-placeholder", text: "اكتب الأمر هنا..." })), el("div", { class: "win-row" }, el("span", { class: "win-ctl win-plus" }, icon("plus")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "نموذج صغير" }), icon("chevron-down")), el("span", { class: "win-ctl win-pick" }, el("span", { text: "تفكير لحظي" }), icon("chevron-down")), el("span", { class: "win-gap" }), el("span", { class: "win-send" }, icon("paper-plane"))))));
     return el("div", { class: "ic reveal" },
       el("p", { class: "x-hint" }, icon("hand-pointer"), el("span", { text: d.hint }), el("span", { class: "pe-count" }, el("span", { text: d.countLabel }), " ", count)),
       el("div", { class: "ic-wrap" }, win, panel), done);
@@ -9967,7 +10066,8 @@ Object.assign(BLOCKS_MORE, {
    over a node: it is drawn before the nodes and slips under them, and a node fills when it arrives. */
 const TREND_ART = (() => {
   const R = 'repeatCount="indefinite"';
-  const k = (...t) => t.map((x) => +x.toFixed(3)).join(";");
+  const k = (...t) => { let lo = 0; return t.map((x) => (lo = Math.min(1, Math.max(lo, +x.toFixed(3))))).join(";"); }; // (2026-11-22) keyTimes stay within 0…1, rising
+  const kv = (...t) => t.map((x) => +x.toFixed(3)).join(";"); // (2026-12-01) scale values keep their overshoot and their return to 0: only keyTimes are clamped
   const op = (v, kt, d) => `<animate attributeName="opacity" values="${v}" keyTimes="${kt}" dur="${d}s" ${R}/>`;
   const sc = (v, kt, d) => `<animateTransform attributeName="transform" type="scale" values="${v}" keyTimes="${kt}" dur="${d}s" ${R}/>`;
   const tr = (v, kt, d) => `<animateTransform attributeName="transform" type="translate" values="${v}" keyTimes="${kt}" dur="${d}s" ${R}/>`;
@@ -9976,7 +10076,7 @@ const TREND_ART = (() => {
   // shown from a to b (fading over f) within a loop of d seconds
   const span = (a, b, d, f = .02) => op("0;0;1;1;0;0", k(0, a, a + f, b, b + f, 1), d);
   // appears at a with a small overshoot, stays until b
-  const pop = (a, b, d) => sc(k(0, 0, 1.15, 1, 1, 0, 0), k(0, a, a + .03, a + .05, b, b + .02, 1), d);
+  const pop = (a, b, d) => sc(kv(0, 0, 1.15, 1, 1, 0, 0), k(0, a, a + .03, a + .05, b, b + .02, 1), d);
   // a written line grows from its start (its anchor) between a and a + t, and stays until b
   const grow = (a, t, b, d) => sc("0 1;0 1;1 1;1 1;0 1;0 1", k(0, a, a + t, b, b + .02, 1), d);
   // arrives from dx (sideways) at a, stays until b
@@ -10018,7 +10118,7 @@ const TREND_ART = (() => {
         <g opacity="0">${span(.47 + i * .05, .92, D)}<circle class="c-acc" cx="190" cy="${y + 2}" r="2.4"/><rect class="c-acc" x="${182 - w}" y="${y}" width="${w}" height="4" rx="2"/></g>`).join("")}
       <g opacity="0">${op("0;0;1;1;0;0", k(0, .4, .45, .92, .95, 1), D)}${tr("-10 0;-10 0;0 0;0 0", k(0, .4, .45, 1), D)}
         <rect class="c-ink" x="98" y="64" width="94" height="40" rx="8"/>
-        ${at(180, 76, sc(k(1, 1, 1.35, 1, 1), k(0, .6, .63, .66, 1), D), `<circle class="c-acc" r="6"/><path class="c-on" d="M0 -3.4 Q.6 -.6 3.4 0 Q.6 .6 0 3.4 Q-.6 .6 -3.4 0 Q-.6 -.6 0 -3.4Z"/>`)}
+        ${at(180, 76, sc(kv(1, 1, 1.35, 1, 1), k(0, .6, .63, .66, 1), D), `<circle class="c-acc" r="6"/><path class="c-on" d="M0 -3.4 Q.6 -.6 3.4 0 Q.6 .6 0 3.4 Q-.6 .6 -3.4 0 Q-.6 -.6 0 -3.4Z"/>`)}
         ${[[74, 58], [84, 46], [94, 32]].map(([y, w], i) => at(168, y, grow(.65 + i * .06, .05, .92, D), `<rect class="c-on" x="${-w}" y="-2" width="${w}" height="4" rx="2"/>`)).join("")}</g></g>`, +(.86 * D).toFixed(2));
   };
 
@@ -10031,7 +10131,7 @@ const TREND_ART = (() => {
     return svg(`
       ${at(0, 0, arrive(14, .02, .93, D), me(136, 6, 96))}
       <g>${op("0;0;1;1;0;0", k(0, .1, .13, .24, .28, 1), D)}${at(8, 30, sc("1 1;1 1;1 0;1 0;1 1", k(0, .24, .28, .99, 1), D), `<rect class="c-card" x="0" y="0" width="150" height="58" rx="10"/>
-        ${[[12, 124], [22, 118], [32, 124], [42, 90]].map(([y, w], i) => at(140, y, grow(.11 + i * .015, .03, .98, D), `<rect class="c-line" x="${-w}" y="0" width="${w}" height="4" rx="2"/>`)).join("")}`)}</g>
+        ${[[12, 124], [22, 118], [32, 124], [42, 90]].map(([y, w], i) => at(140, y, grow(.11 + i * .015, .03, .99, D), `<rect class="c-line" x="${-w}" y="0" width="${w}" height="4" rx="2"/>`)).join("")}`)}</g>
       <g opacity="0">${op("0;0;1;1;0;0", k(0, .3, .31, .93, .95, 1), D)}${ai(30, 80, ask(), .31)}</g>
       <g>${at(0, 0, arrive(14, .42, .93, D), me(150, 54, 82))}</g>
       <g opacity="0">${op("0;0;1;1;0;0", k(0, .52, .53, .93, .95, 1), D)}${ai(78, 96, bulb(), .53)}</g>
@@ -10046,7 +10146,7 @@ const TREND_ART = (() => {
     const D = 10;
     const up = "M180 60 C160 60 146 24 124 24 C102 24 88 60 68 60 H48", down = "M180 60 C160 60 146 96 124 96 C102 96 88 60 68 60 H48";
     const M = .436; // where the branch's node sits along each route (measured: 68.4 of 156.8)
-    const fill = (a, b, body, x, y) => `<g opacity="0">${span(a, b, D)}${at(x, y, sc(k(1, 1, 1.2, 1, 1), k(0, a, a + .02, a + .04, 1), D), body)}</g>`;
+    const fill = (a, b, body, x, y) => `<g opacity="0">${span(a, b, D)}${at(x, y, sc(kv(1, 1, 1.2, 1, 1), k(0, a, a + .02, a + .04, 1), D), body)}</g>`;
     return svg(`
       <path class="s-dash" d="M172 60 H66"/>
       <path class="s-line" d="M215 60 H188"/><path class="s-line" d="${up}"/><path class="s-line" d="${down}"/>
@@ -10094,8 +10194,8 @@ const TREND_ART = (() => {
       ${ride(`M${x0} 62 H${F}`, .27, .74, D, dot(), null).replace('keyPoints="0;0;1;1"', `keyPoints="${kp}"`).replace(/keyTimes="[^"]*" calcMode/, `keyTimes="${kt}" calcMode`)}
       <circle class="c-mid" cx="${x0}" cy="62" r="4.5"/>
       ${X.map((x, i) => `${shape[i](x, DASH)}<g opacity="0">${span(T[i], .92, D, .03)}${shape[i](x, "")}${inner[i](x)}</g>${badge(x, T[i] + .01)}`).join("")}
-      <g>${at(F, 62, sc(k(1, 1, 1.08, 1, 1), k(0, .06, .09, .12, 1), D), `<rect class="c-ink" x="-15" y="-20" width="30" height="40" rx="5"/>${[-10, -2, 6].map((y, i) => `<rect class="c-on" x="-9" y="${y}" width="${[18, 14, 10][i]}" height="3.5" rx="1.75"/>`).join("")}`)}</g>
-      <g opacity="0">${op("0;0;1;1;0;0", k(0, .1, .12, .74, .76, 1), D)}${at(F - 12, 42, sc(k(0, 0, 1.15, 1, 1), k(0, .1, .13, .15, 1), D), `<circle class="c-mid" r="6"/>${tick(0, 0, .65)}`)}</g>
+      <g>${at(F, 62, sc(kv(1, 1, 1.08, 1, 1), k(0, .06, .09, .12, 1), D), `<rect class="c-ink" x="-15" y="-20" width="30" height="40" rx="5"/>${[-10, -2, 6].map((y, i) => `<rect class="c-on" x="-9" y="${y}" width="${[18, 14, 10][i]}" height="3.5" rx="1.75"/>`).join("")}`)}</g>
+      <g opacity="0">${op("0;0;1;1;0;0", k(0, .1, .12, .74, .76, 1), D)}${at(F - 12, 42, sc(kv(0, 0, 1.15, 1, 1), k(0, .1, .13, .15, 1), D), `<circle class="c-mid" r="6"/>${tick(0, 0, .65)}`)}</g>
       ${at(F - 12, 42, pop(T[4] + .01, .92, D), `<circle class="c-acc" r="6"/>${tick(0, 0, .65)}`)}`, +(.86 * D).toFixed(2));
   };
 
@@ -10123,7 +10223,117 @@ const TREND_ART = (() => {
       ${[0, 1, 2, 3, 4].map(app).join("")}`, +(.85 * D).toFixed(2));
   };
 
-  return { embed: embed(), pedagogical: pedagogical(), adaptive: adaptive(), assessment: assessment(), gov: gov() };
+
+  /* (2026-12-01) this sector's own shifts, drawn in the same language as the reference scenes */
+  /* ---- 02 · from a general chatbot to an assistant grounded in the organisation's sources: the general chatbot answers
+     the question from nowhere — its lines rest on nothing and end in a «؟» — while the organisation's own sources (its
+     guide, its regulation, its system's records) stand by unused, as empty dashed slots; then the assistant is joined to
+     those sources: each line of the new answer is drawn from one of them, carries its marker back to it, and the answer
+     is confirmed ---- */
+  const grounded = () => {
+    const D = 10, S = [30, 62, 94], L = [[50, 100], [68, 84], [86, 92]], T = [.46, .56, .66]; // source centres; answer rows (y, width); when each is cited
+    const spark = `<path class="c-on" d="M0 -4.4 Q.8 -.8 4.4 0 Q.8 .8 0 4.4 Q-.8 .8 -4.4 0 Q-.8 -.8 0 -4.4Z"/>`;
+    // the three sources (a guide, a regulation with its seal, a system's records): a card each, its mark on the reading side
+    const mark = [
+      (y) => `<rect class="c-mid" x="215" y="${y - 6}" width="10" height="12" rx="1.5"/><rect class="c-on" x="217" y="${y - 3}" width="6" height="1.6" rx=".8"/><rect class="c-on" x="217" y="${y}" width="4" height="1.6" rx=".8"/>`,
+      (y) => `<circle class="c-mid" cx="220" cy="${y}" r="5"/><circle class="c-on" cx="220" cy="${y}" r="2"/>`,
+      (y) => `<rect class="c-mid" x="215" y="${y - 4}" width="10" height="8"/><ellipse class="c-mid" cx="220" cy="${y + 4}" rx="5" ry="2"/><ellipse class="c-tint" cx="220" cy="${y - 4}" rx="5" ry="2"/>`,
+    ];
+    const card = (y, extra = "") => `<rect class="c-card" x="184" y="${y - 12}" width="46" height="24" rx="5"${extra}/>`;
+    const DASH = ' style="stroke-dasharray:3 3"';
+    // pop() only appears (it never shrinks back: its values rise), so a mark that must leave again is wrapped in a span
+    const show = (a, b, x, y, body) => `<g opacity="0">${span(a, b, D)}${at(x, y, pop(a, b, D), body)}</g>`;
+    const link = (y, ly) => `M184 ${y} C168 ${y} 168 ${ly} 152 ${ly}`;
+    return svg(`
+      ${S.map((y) => card(y, DASH)).join("")}
+      ${S.map((y, i) => `<g opacity="0">${span(.4 + i * .02, .92, D, .03)}${card(y)}${mark[i](y)}
+        <rect class="c-line" x="192" y="${y - 4}" width="18" height="3" rx="1.5"/><rect class="c-line" x="197" y="${y + 1}" width="13" height="3" rx="1.5"/></g>`).join("")}
+      ${at(0, 0, arrive(14, .02, .93, D), `<rect class="c-ink" x="96" y="8" width="78" height="18" rx="9"/><rect class="c-on" x="108" y="15" width="54" height="4" rx="2"/>`)}
+      <circle class="c-mid" cx="17" cy="44" r="9"/>${at(17, 44, "", spark)}
+      ${show(.41, .92, 17, 44, `<circle class="c-acc" r="9"/>${spark}`)}
+      <g opacity="0">${span(.08, .93, D)}<rect class="c-card" x="30" y="34" width="128" height="78" rx="8"/></g>
+      ${[[44, 108], [56, 100], [68, 108], [80, 70]].map(([y, w], i) => at(146, y, grow(.1 + i * .025, .03, .37, D), `<rect class="c-line" x="${-w}" y="0" width="${w}" height="4" rx="2"/>`)).join("")}
+      ${show(.22, .37, 44, 98, `<circle class="c-mid" r="7"/>${ask()}`)}
+      ${S.map((y, i) => `${line("s-acc", link(y, L[i][0]), T[i] + .01, .05, .92, D, 2)}
+        ${show(T[i], .92, 184, y, `<circle class="c-acc" r="3.5"/>`)}
+        ${show(T[i] + .06, .92, 152, L[i][0], `<circle class="c-acc" r="3.5"/>`)}
+        ${at(146, L[i][0] - 2, grow(T[i] + .07, .05, .92, D), `<rect class="c-mid" x="${-L[i][1]}" y="0" width="${L[i][1]}" height="4" rx="2"/>`)}`).join("")}
+      ${show(.8, .92, 44, 98, `<circle class="c-acc" r="7"/>${tick(0, 0, .75)}`)}`, +(.88 * D).toFixed(2));
+  };
+
+  /* ---- 03 · from one programme for all to development tailored to each athlete: one plan is handed out bar for bar to
+     every athlete, whose readings stay unread (the gauges are empty); then the system takes the plan's place, reads each
+     athlete's gauge in turn and reshapes that athlete's own load — lighter for one, heavier for another, another shape
+     for the third — and each tailored plan is ticked ---- */
+  const personal = () => {
+    const D = 10, X = [140, 92, 44], B = [-13, -6, 1, 8];
+    const O = [16, 24, 20, 28];                                         // the one plan, the same for everyone
+    const N = [[10, 14, 12, 16], [22, 30, 26, 34], [28, 18, 34, 22]];   // each athlete's own plan
+    const G = [55, -50, 5];                                             // each athlete's reading (the needle, degrees)
+    const A = [.46, .58, .7];                                           // when each athlete is read (right → left)
+    const spark = `<path class="c-on" transform="scale(1.7)" d="M0 -3.4 Q.6 -.6 3.4 0 Q.6 .6 0 3.4 Q-.6 .6 -3.4 0 Q-.6 -.6 0 -3.4Z"/>`;
+    const athlete = (x) => `<rect class="c-card" x="${x - 21}" y="8" width="42" height="104" rx="8"/>
+      <circle class="c-ink" cx="${x}" cy="20" r="5"/><path class="c-ink" d="M${x - 9} 36 a9 8 0 0 1 18 0z"/>
+      <path class="s-line" d="M${x - 15} 103 H${x + 15}"/>`;
+    // the gauge: an empty track until the athlete is read; then the needle swings to the reading and the arc fills to it
+    const gauge = (x, i) => {
+      const t = G[i] * Math.PI / 180, ex = +(x + 9 * Math.sin(t)).toFixed(2), ey = +(52 - 9 * Math.cos(t)).toFixed(2), a = A[i];
+      return `<path class="s-line" d="M${x - 9} 52 A9 9 0 0 1 ${x + 9} 52" style="stroke-width:2.5"/>
+        ${line("s-acc", `M${x - 9} 52 A9 9 0 0 1 ${ex} ${ey}`, a, .04, .92, D, 2.5)}
+        <g opacity="0">${span(a, .92, D)}${at(x, 52, rot(`-90;-90;${G[i]};${G[i]};-90;-90`, k(0, a, a + .04, .92, .94, 1), D),
+          `<path class="s-ink" d="M0 0 V-7" style="stroke-width:2"/><circle class="c-ink" r="2"/>`)}</g>`;
+    };
+    // the plan's bars: they grow in the one plan's heights (grey, the same in every card), then stretch or shrink to the
+    // athlete's own heights and turn teal
+    const bars = (x, i) => B.map((dx, j) => {
+      const g = .06 + i * .04 + j * .008, a = A[i], h = N[i][j], r = +(O[j] / h).toFixed(3);
+      return at(x + dx, 101, sc(`1 0;1 0;1 ${r};1 ${r};1 1;1 1;1 0;1 0`, k(0, g, g + .03, a + .05, a + .09, .92, .94, 1), D),
+        `<rect class="c-mid" x="0" y="${-h}" width="5" height="${h}" rx="1.5"/><rect class="c-acc" x="0" y="${-h}" width="5" height="${h}" rx="1.5" opacity="0">${span(a + .05, .92, D, .04)}</rect>`);
+    }).join("");
+    return svg(`
+      <g>${op("1;1;0;0;1;1", k(0, .38, .4, .95, .97, 1), D)}${at(204, 60, sc("1 1;1 1;1.06 1.06;1 1;1 1;1 0;1 0;1 1;1 1", k(0, .03, .05, .07, .36, .4, .95, .97, 1), D),
+        `<rect class="c-card" x="-24" y="-32" width="48" height="64" rx="8"/><rect class="c-line" x="-14" y="-22" width="28" height="4" rx="2"/>
+        ${B.map((dx, j) => `<rect class="c-mid" x="${dx}" y="${24 - O[j]}" width="5" height="${O[j]}" rx="1.5"/>`).join("")}
+        <path class="s-line" d="M-15 26 H15"/>`)}</g>
+      <g opacity="0">${span(.4, .92, D)}${at(204, 60, pop(.4, .92, D),
+        at(0, 0, sc("1;1;1.12;1;1;1.12;1;1;1.12;1;1", k(0, .46, .48, .5, .58, .6, .62, .7, .72, .74, 1), D), `<circle class="c-acc" r="12"/>${spark}`))}</g>
+      ${X.map((x, i) => `${athlete(x)}${gauge(x, i)}${bars(x, i)}
+        <g opacity="0">${span(A[i] + .1, .92, D)}${at(x + 13, 17, pop(A[i] + .1, .92, D), `<circle class="c-acc" r="5.5"/>${tick(0, 0, .6)}`)}</g>`).join("")}`, +(.88 * D).toFixed(2));
+  };
+
+  /* ---- 04 · from estimation alone to operations backed by data: with no figures (an empty dashboard, a «؟» where they
+     should be) the staff are spread over the day's slots on a guess; then attendance fills the dashboard slot by slot,
+     the peak crosses the line, and the staff move to where the people will be — the same staff, placed to match; the
+     dashboard confirms the plan ---- */
+  const operations = () => {
+    const D = 10, X = [192, 156, 120, 84, 48], H = [10, 18, 34, 20, 8], P = 2;  // the slots (in time, from the right), attendance, the peak
+    const Y = [106, 96, 86, 76], LANE = 66;                                      // a slot's places (bottom up), the way above them
+    const OLD = [3, 2, 1, 2, 2];                                                 // the guess (matched: 1 2 4 2 1)
+    const MOVE = { "0,2": [2, 1, .66], "0,1": [2, 2, .7], "4,1": [2, 3, .74] };  // who moves: to which slot, which place, when
+    const person = `<circle class="c-ink" cx="0" cy="-2.4" r="2.6"/><path class="c-ink" d="M-4.2 4.4 a4.2 3.8 0 0 1 8.4 0z"/>`;
+    let n = 0;
+    // each member of staff takes a place (one after another, right → left), and those who move go up to the way, across
+    // and down into their new place (gone at .93–.95 while they jump back)
+    const staff = OLD.flatMap((c, s) => Array.from({ length: c }, (_, l) => {
+      const ox = X[s], oy = Y[l], s0 = .08 + n++ * .014, mv = MOVE[`${s},${l}`];
+      const move = mv ? (([ns, nl, m]) => { const dx = X[ns] - ox, dy = Y[nl] - oy, up = LANE - oy;
+        return tr(`0 0;0 0;0 ${up};${dx} ${up};${dx} ${dy};${dx} ${dy};0 0;0 0`, k(0, m, m + .02, m + .06, m + .08, .95, .955, 1), D); })(mv) : "";
+      return `<g transform="translate(${ox} ${oy})"><g>${move}<g>${op("1;1;0;0", k(0, .93, .95, 1), D)}${sc("0;0;1.15;1;1", k(0, s0, s0 + .03, s0 + .05, 1), D)}${person}</g></g></g>`;
+    })).join("");
+    return svg(`
+      <rect class="c-card" x="22" y="8" width="196" height="50" rx="8" style="stroke-dasharray:3 3"/>
+      <g opacity="0">${span(.34, .92, D, .03)}<rect class="c-card" x="22" y="8" width="196" height="50" rx="8"/><path class="s-line" d="M34 52 H206"/></g>
+      ${X.map((x, i) => { const g = .38 + i * .035;
+        return at(x - 8, 50, sc("1 0;1 0;1 1;1 1;1 0;1 0", k(0, g, g + .04, .92, .94, 1), D), `<rect class="c-mid" x="0" y="${-H[i]}" width="16" height="${H[i]}" rx="2.5"/>${i === P
+          ? `<rect class="c-acc" x="0" y="${-H[i]}" width="16" height="${H[i]}" rx="2.5" opacity="0">${span(.63, .92, D, .03)}</rect>` : ""}`); }).join("")}
+      ${at(200, 26, grow(.58, .04, .92, D), `<path class="s-dashacc" d="M0 0 H-166"/>`)}
+      <g opacity="0">${span(.03, .34, D)}${at(120, 33, sc("0;0;1.15;1;1;0;0", k(0, .03, .06, .08, .34, .37, 1), D), `<circle class="c-mid" r="11"/><g transform="scale(1.4)">${ask()}</g>`)}</g>
+      ${X.map((x) => `<rect class="c-line" x="${x - 10}" y="111.5" width="20" height="3" rx="1.5"/>`).join("")}
+      ${staff}
+      <g opacity="0">${span(.84, .92, D)}${at(206, 18, pop(.84, .92, D), `<circle class="c-acc" r="6.5"/>${tick(0, 0, .7)}`)}</g>`, +(.88 * D).toFixed(2));
+  };
+
+  return { embed: embed(), pedagogical: pedagogical(), adaptive: adaptive(), assessment: assessment(), gov: gov(), specialist: grounded(), personal: personal(), operations: operations() };
 })();
 
 Object.assign(BLOCKS_MORE, {
@@ -10139,7 +10349,7 @@ Object.assign(BLOCKS_MORE, {
   trendExplorer(d) {
     // the old way's frame in each scene (seconds into its loop): the work copied by hand between two applications ·
     // the whole answer handed over · only the end product checked (the steps unseen) · everyone's own scattered apps
-    const FROM_AT = { embed: .81, pedagogical: 2, assessment: 2, gov: 1 };
+    const FROM_AT = { embed: .81, pedagogical: 2, assessment: 2, gov: 1, specialist: 3, personal: 3, operations: 3 };
     const FROM_ART = {
       adaptive: `<svg viewBox="0 0 240 120" role="presentation" focusable="false"><path class="s-mid" d="M215 60 H56"/>
         <circle class="c-ink" cx="164" cy="60" r="4.5"/><circle class="c-mid" cx="112" cy="60" r="4.5"/>
@@ -10767,7 +10977,7 @@ function scrollStage(box, ctl) {
   let done = false, lock = 0, acc = 0, last = 0;
   const n = ctl.n;
   const host = () => box.closest(".section");
-  const top0 = () => $(".bar").offsetHeight + $("#toc").offsetHeight;
+  const top0 = () => $("#toc").offsetHeight;
   const staged = () => !!host() && host().classList.contains("is-stage");
   function fit() {
     const sec = host(); if (!sec) return;
@@ -10891,7 +11101,7 @@ addEventListener("load", () => $$("i[data-fallback]").forEach((i) => {
       if (list.scrollWidth > list.clientWidth) { const lr = list.getBoundingClientRect(), br = btns[k].getBoundingClientRect(); list.scrollBy({ left: (br.left + br.width / 2) - (lr.left + lr.width / 2), behavior: reduced ? "auto" : "smooth" }); }
     }
     $("#toc-bar").style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
-    const stuck = bar.getBoundingClientRect().top <= $(".bar").offsetHeight + 1;
+    const stuck = bar.getBoundingClientRect().top <= 1; // (t216) the header scrolls away: the index is stuck at the top
     bar.classList.toggle("is-stuck", stuck); document.body.classList.toggle("toc-stuck", stuck);
   }
   addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(track); }, { passive: true });
@@ -11004,7 +11214,7 @@ if ("IntersectionObserver" in window && !reduced) {
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
     if (!tw) return;
     // the list above the card is one row: it reads sideways
-    const list = tw.querySelector(".ex-list"), mq = matchMedia("(max-width:860px)");
+    const list = tw.querySelector(".ex-list"), mq = matchMedia("(max-width:699px)");
     const orient = () => { if (list) list.setAttribute("aria-orientation", mq.matches ? "horizontal" : "vertical"); };
     orient(); mq.addEventListener ? mq.addEventListener("change", orient) : mq.addListener(orient);
     // «السابق / التالي» at the foot of a tall card: the new shift opens at its start when the card's top is out of sight —
@@ -11023,7 +11233,7 @@ if ("IntersectionObserver" in window && !reduced) {
 <script id="t192-text-first">
 /* text first (t192): see the transform's header */
 (function () {
-  var SKIP = ".hero,#toc,.toc,.bar,.trail,.tour-panel,.tour-start,.chat-msg,.win-messages,.ps-chat,.chat-thread,.pt-umsg,.pt-msg,.gf-chat,.ps-msgs,.mt-chat,.chip,button,.btn,.btn-2,.tour-btn,.refs-head,.u-head,.samai-page-nav,.ex-tab,.tsh-view,.apps,.cw-rail,.cw-bar,.cw-rq,label,table,.refs,.win-row";
+  var SKIP = ".rc,.fb-sort,.cf,.ab,.kx-sort,.hero,#toc,.toc,.bar,.trail,.tour-panel,.tour-start,.chat-msg,.win-messages,.ps-chat,.chat-thread,.pt-umsg,.pt-msg,.gf-chat,.ps-msgs,.mt-chat,.chip,button,.btn,.btn-2,.tour-btn,.refs-head,.u-head,.samai-page-nav,.ex-tab,.tsh-view,.apps,.cw-rail,.cw-bar,.cw-rq,label,table,.refs,.win-row";
   var ICON = ".ic-tile,.tile,.pe-big,.fx-big,.cap-icon,.cap-mark,.cb-time-ic,.fw-ic,.lp-ic,.st-ic";
   var FA = /\bfa-/;
   function rootOf() { return document.getElementById("lesson") || document.querySelector("main") || document.body; }
@@ -11075,7 +11285,7 @@ if ("IntersectionObserver" in window && !reduced) {
   function rowsIn(root) {
     var out = [];
     root.querySelectorAll("*").forEach(function (box) {
-      if (box.closest(SKIP) || box.classList.contains("tf-stack")) return;
+      if (box.closest(SKIP) || box.classList.contains("tf-stack") || (innerWidth > 600 && box.matches(".tk-band,.fb-wf-now,.projecttitle")) || (window.samaiKeepBox && samaiKeepBox(box))) return;
       var kids = [].filter.call(box.children, function (c) { return c.getClientRects().length && !placed(c); });
       if (kids.length < 2 || kids.length > 4) return;
       var media = kids.filter(isMedia), ic = media.length ? media : kids.filter(isIcon), trail = null;
@@ -11166,7 +11376,7 @@ if ("IntersectionObserver" in window && !reduced) {
   }
   /* ---- buttons: icons off first, then one under the other (decided for the buttons that stand together) ---- */
   var BTN = "button,.btn,.btn-2,a.btn,a.btn-2";
-  var BTN_SKIP = "#toc,.toc,.pk,.tk,.rl,.ex-tab,.stx-step,.cw-rail,.cw-r,.uv-frame,.chip,.q-opt,.qopt,.q-option,.tour-nav,.tour-icon,.refs-head,.u-head,.orbit,.trail,.srow,.win-top,.ps-chips,.tsh-view,.apps,.tf-opt";
+  var BTN_SKIP = ".rc,.fb-sort,.cf,.ab,.kx-sort,#toc,.toc,.pk,.tk,.rl,.ex-tab,.stx-step,.cw-rail,.cw-r,.uv-frame,.chip,.q-opt,.qopt,.q-option,.tour-nav,.tour-icon,.refs-head,.u-head,.orbit,.trail,.srow,.win-top,.ps-chips,.tsh-view,.apps,.tf-opt";
   function wordsOf(b) { return [].some.call(b.childNodes, function (c) { return (c.nodeType === 3 && c.nodeValue.trim()) || (c.nodeType === 1 && c.tagName !== "I" && c.tagName.toLowerCase() !== "svg" && c.textContent.trim()); }); }
   function hasMark(b) { return [].some.call(b.children, function (c) { return c.tagName === "I" || c.tagName.toLowerCase() === "svg" || c.classList.contains("tour-ic"); }); }
   function buttons(root) {
@@ -11174,7 +11384,7 @@ if ("IntersectionObserver" in window && !reduced) {
     root.querySelectorAll(".tf-btns").forEach(function (g) { g.classList.remove("tf-btns"); });
     var groups = new Map();
     root.querySelectorAll(BTN).forEach(function (b) {
-      if (!b.getClientRects().length || b.closest(BTN_SKIP) || !wordsOf(b)) return;
+      if (!b.getClientRects().length || b.closest(BTN_SKIP) || !wordsOf(b) || (innerWidth > 600 && b.closest(".ac-tabs")) || (innerWidth >= 880 && b.closest(".lt-agents")) || (window.samaiKeepRow && samaiKeepRow(b.parentElement))) return;
       var p = b.parentElement; if (!p) return;
       if (!groups.has(p)) groups.set(p, []); groups.get(p).push(b);
     });
@@ -11218,8 +11428,168 @@ if ("IntersectionObserver" in window && !reduced) {
   soon(400);
 })();
 </script>
+<script id="t204-quiz-full-screen">
+(function () {
+  var PHONE = matchMedia("(max-width:600px)");
+  document.querySelectorAll(".quiz").forEach(function (box) {
+    var start = box.querySelector(".q-start"), head = box.querySelector(".q-head");
+    if (!start || !head) return;
+    var btn = document.createElement("button"), y = null;
+    btn.type = "button"; btn.className = "t204-max-btn"; head.append(btn);
+    function paint(on) {
+      btn.innerHTML = '<i class="fa-solid fa-' + (on ? "compress" : "expand") + '" aria-hidden="true"></i>';
+      btn.setAttribute("aria-label", on ? "الخروج من ملء الشاشة" : "ملء الشاشة"); btn.title = btn.getAttribute("aria-label");
+    }
+    function set(on) {
+      if (on === box.classList.contains("t204-max")) return;
+      if (on) y = scrollY;
+      box.classList.toggle("t204-max", on);
+      document.documentElement.classList.toggle("t204-lock", on);
+      paint(on);
+      if (on) box.scrollTop = 0;
+      else if (y !== null) {
+        var to = y; y = null;
+        // back where «ابدأ» was pressed; and if that leaves the quiz out of sight, its top under the page's bars
+        var back = function () {
+          scrollTo({ top: to, behavior: "instant" });
+          var r = box.getBoundingClientRect(), top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dv-top")) || 111) + 8;
+          if (r.bottom < top + 80 || r.top > innerHeight - 80) scrollTo({ top: Math.max(0, scrollY + r.top - top), behavior: "instant" });
+        };
+        requestAnimationFrame(back); setTimeout(back, 120);
+      }
+      dispatchEvent(new Event("resize"));
+    }
+    paint(false);
+    // (owner, the same day: «حط ماوس يسوي سكرول علشان يفهم ان في خيارات تحت») in the full screen, when the answers are
+    // below the screen's foot, the programme's hand swipes up twice from the foot of the screen (the gesture that brings
+    // them up); it goes as soon as the learner scrolls, and never shows with «تقليل الحركة»
+    var hand = null, swipe = null;
+    var hint = function () {
+      if (!PHONE.matches || !box.classList.contains("t204-max") || box.classList.contains("is-done") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      var opts = box.querySelectorAll(".q-opt"); if (!opts.length) return;
+      if (opts[opts.length - 1].getBoundingClientRect().bottom <= innerHeight - 4) return;
+      if (!hand) { hand = document.createElement("span"); hand.className = "auto-hand is-fixed t204-hand"; hand.setAttribute("aria-hidden", "true"); hand.innerHTML = '<i class="fa-solid fa-hand-pointer" aria-hidden="true"></i>'; document.body.append(hand); }
+      if (swipe) swipe.cancel();
+      hand.style.left = (innerWidth / 2 - 10) + "px"; hand.style.top = (innerHeight - 150) + "px"; hand.classList.add("is-on");
+      swipe = hand.animate([{ translate: "0 0", opacity: 0 }, { translate: "0 0", opacity: 1, offset: .15 }, { translate: "0 -90px", opacity: 1, offset: .75 }, { translate: "0 -90px", opacity: 0 }], { duration: 1500, iterations: 2, easing: "ease-in-out" });
+      var off = function () { if (swipe) swipe.cancel(); swipe = null; hand.classList.remove("is-on"); box.removeEventListener("scroll", off); };
+      swipe.onfinish = off;
+      setTimeout(function () { box.addEventListener("scroll", off, { passive: true }); }, 100);
+    };
+    // (owner, the same day: «اذا اختار الجواب سواء صح او غلط خليه يوديه عند تبرير الاجابه تلقائي») once an answer is
+    // chosen, right or wrong, the quiz brings its foot — the reason for the answer and «التالي» — into sight
+    // (owner, 2026-11-03: «افحص جميع الاختبارات») every kind of quiz: an answer is a «.q-opt» or, in the agents' race
+    // (U2_L3), an agent's card «.rc-sb»; the reason is the quiz's foot (the sorting quiz's «.kx-foot», U5_L2), or, where it
+    // has none, the next step's button with the verdict above it
+    var nextBtn = function () { return [].filter.call(box.querySelectorAll("button"), function (b) { return !b.disabled && b.getClientRects().length && /التالي|التالية/.test(b.textContent); })[0]; };
+    box.addEventListener("click", function (e) {
+      if (!PHONE.matches || !e.target.closest || !e.target.closest(".q-opt, .rc-sb")) return;
+      setTimeout(function () {
+        if (box.classList.contains("is-done")) return;
+        var f = box.querySelector(".q-foot") || box.querySelector(".kx-foot"), n = nextBtn();
+        if (!f || !f.getClientRects().length) f = n; if (!f) return;
+        var r = f.getBoundingClientRect(), top = box.classList.contains("t204-max") ? head.getBoundingClientRect().bottom : 120;
+        if (r.bottom > innerHeight - 8 || r.top < top) f.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }, 600);
+    });
+    // (owner, the same day: «واذا ضغط التالي يصعد فوق للسؤال») «التالي» takes the learner back up to the new question
+    box.addEventListener("click", function (e) {
+      var b = PHONE.matches && e.target.closest && e.target.closest("button");
+      if (!b || !(b.closest(".q-foot") || /التالي|التالية/.test(b.textContent)) || box.classList.contains("is-done")) return;
+      // (and once more when the new question has settled: the quiz's own dealing and focus may move the view after it)
+      var up = function (smooth) {
+        if (box.classList.contains("t204-max")) { if (box.scrollTop > 2) box.scrollTo({ top: 0, behavior: smooth }); return; }
+        var r = box.getBoundingClientRect(), top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dv-top")) || 111) + 8;
+        if (r.top < top - 2) scrollTo({ top: Math.max(0, scrollY + r.top - top), behavior: smooth });
+      };
+      setTimeout(function () { up(matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"); }, 350);
+      setTimeout(function () { up("auto"); }, 1100);
+      setTimeout(hint, 1400);
+    });
+    start.addEventListener("click", function () { if (PHONE.matches) { set(true); setTimeout(hint, 1200); } });
+    btn.addEventListener("click", function () { set(!box.classList.contains("t204-max")); });
+    addEventListener("keydown", function (e) { if (e.key === "Escape" && box.classList.contains("t204-max")) set(false); });
+    (PHONE.addEventListener ? PHONE.addEventListener.bind(PHONE, "change") : PHONE.addListener.bind(PHONE))(function () { if (!PHONE.matches) set(false); });
+  });
+})();
+</script><script id="t209-drag-rows">
+(function () {
+  var PHONE = matchMedia("(max-width:600px)");
+  [].forEach.call(document.querySelectorAll(".ty-tabs, .tk-picks, .al-picks, .ac-tabs, .ac-apps, .tt-row, .lt-agents, .lt-tiles, #s-start .ev-moments, #s-gen .gx"), function (row) {
+    var id = null, x0 = 0, s0 = 0, moved = false;
+    row.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse" || e.button !== 0 || !PHONE.matches || row.scrollWidth <= row.clientWidth + 1) return;
+      id = e.pointerId; x0 = e.clientX; s0 = row.scrollLeft; moved = false;
+    });
+    row.addEventListener("pointermove", function (e) {
+      if (e.pointerId !== id) return;
+      var dx = e.clientX - x0;
+      if (!moved && Math.abs(dx) < 6) return;
+      // (a data attribute, not a class: the rows' own scripts bring the chosen one back into sight on a class change)
+      if (!moved) { moved = true; try { row.setPointerCapture(id); } catch (err) {} row.setAttribute("data-t209-drag", ""); }
+      row.scrollLeft = s0 - dx;
+      e.preventDefault();
+    });
+    var end = function (e) {
+      if (e.pointerId !== id) return;
+      id = null; row.removeAttribute("data-t209-drag");
+      if (moved) { var stop = function (c) { c.stopPropagation(); c.preventDefault(); }; row.addEventListener("click", stop, { capture: true, once: true }); setTimeout(function () { row.removeEventListener("click", stop, true); }, 0); }
+    };
+    row.addEventListener("pointerup", end); row.addEventListener("pointercancel", end);
+  });
+})();
+</script>
+<script id="t218-explorer-tabs">
+(function () {
+  var PHONE = matchMedia("(max-width:600px)");
+  [].forEach.call(document.querySelectorAll(".explorer"), function (ex) {
+    var list = ex.querySelector(".ex-list"), panel = ex.querySelector(".ex-panel"); if (!list || !panel) return;
+    var tabs = [].slice.call(list.querySelectorAll(".ex-tab")); if (tabs.length < 2) return;
+    var mark = function () {
+      tabs.forEach(function (t) { var tt = t.querySelector(".t"); var alone = PHONE.matches && !!tt && (getComputedStyle(tt).display === "none" || tt.getBoundingClientRect().width < 2); t.classList.toggle("t218-num", alone); });
+    };
+    mark(); addEventListener("resize", mark); if (document.fonts) document.fonts.ready.then(mark);
+    if (window.t219Swipe) t219Swipe(panel, function (d) {
+      var on = 0; tabs.forEach(function (t, i) { if (t.getAttribute("aria-selected") === "true") on = i; });
+      var k = on + d; if (k < 0 || k >= tabs.length) return;
+      tabs[k].click();
+    });
+  });
+  // (owner, the same day, U1_L1 «مراحل الذكاء الاصطناعي»: «هنا برضو المفروض لما الف باصبعي على السكشن يتغير ويروح للي
+  // بعده») the same swipe on every other set of tabs whose part shows in a panel — not in a tour, nor the categories (their
+  // applications slide sideways themselves) nor the model types (their own swipe, t214); a swipe that starts on something
+  // that slides sideways is left to it
+  // (owner, the same day, U3_L3 «تطبيق واحد أم عدة»: «هنا نفس المشكله… لازم اقدر اتنقل بالمحتوى الي بعده باللمس») the sets of
+  // choices that change what shows under them, though they are no tabs: a swipe across what they show picks the next one
+  [[".al", ".al-body", ".al-pick"], [".lt", ".lt-screen", ".lt-agent"], [".tk", ".tk-stage", ".tk-pick"], [".ac", ".fx-panels", ".ac-tab"]].forEach(function (k) {
+    [].forEach.call(document.querySelectorAll(k[0]), function (box) {
+      var area = box.querySelector(k[1]), picks = [].slice.call(box.querySelectorAll(k[2])); if (!area || picks.length < 2 || !window.t219Swipe) return;
+      t219Swipe(area, function (d) {
+        var on = 0; picks.forEach(function (p, i) { if (p.getAttribute("aria-pressed") === "true" || p.getAttribute("aria-selected") === "true" || p.classList.contains("is-on")) on = i; });
+        var n = on + d; if (n < 0 || n >= picks.length) return;
+        picks[n].click();
+      });
+    });
+  });
+  [].forEach.call(document.querySelectorAll('[role="tablist"]'), function (tl) {
+    if (tl.closest(".explorer, .ty, .ac, .tour, .app-tour")) return;
+    var tabs = [].slice.call(tl.querySelectorAll('[role="tab"]')); if (tabs.length < 2) return;
+    var panels = tabs.map(function (t) { return document.getElementById(t.getAttribute("aria-controls") || ""); }).filter(function (p, i, a) { return p && a.indexOf(p) === i; });
+    panels.forEach(function (panel) {
+      panel.classList.add("t218-swipe");
+      if (window.t219Swipe) t219Swipe(panel, function (d) {
+        var on = 0; tabs.forEach(function (t, i) { if (t.getAttribute("aria-selected") === "true") on = i; });
+        var k = on + d; if (k < 0 || k >= tabs.length) return;
+        tabs[k].click();
+      });
+    });
+  });
+})();
+</script>
 <script>
 /* ===== SAMAI 2 — every activity and «اختبر فهمك» must be done before the lesson counts as complete (2026-11-08) =====
+   (progress rule 2026-11-19, user): a video block -> its video watched (95% played); a quiz -> its result reached, right or wrong;
+   anything else (tours, tabs, cards, prompt windows...) -> one interaction is enough.
    Free navigation. Each interactive block under #lesson > .section is one activity; it is done when:
      quiz  → every .quiz in it reached its result (any answers),
      tour  → every .tour fired "tourcomplete", prompt window → every .ps-win got is-done,
@@ -11231,11 +11601,11 @@ if ("IntersectionObserver" in window && !reduced) {
   'use strict';
   var S = window.__SAMAI_SCO || {};
   if (S.kind !== 'lesson' || window.samaiActs) return;
-  var KEY = 'samai2:acts:' + (S.id || location.pathname);
-  var SKIP = '.refs,.x-hint,.turn-all-bar,.note-box,.next-note,.section-head,.sub-head,.ac-board,.usim-still,.kx-treat,.fb-wf,.cap.cf,.acts-box';
-  var CTRL = 'button,[role=tab],[tabindex="0"],input,textarea,select,[draggable=true]';
-  var ITEM = '[role=tab],[aria-pressed]:not([role=group] [aria-pressed]),.fc-card,[tabindex="0"]:not(button):not(input):not(textarea):not([role=tabpanel]):not([role=region]):not([role=group]):not([role=dialog]):not([role=status])';
-  var acts = [], done = {}, built = false;
+  var KEY = 'samai2:acts:' + (S.sec ? S.sec + ':' : '') + (S.id || location.pathname) + (window.samaiSco && samaiSco.who ? ':' + samaiSco.who : ''); // (t240) this learner's
+  var SKIP = '.refs,.x-hint,.turn-all-bar,.note-box,.next-note,.section-head,.sub-head,.ac-board,.usim-still,.kx-treat,.acts-box';
+  var CTRL = 'button:not(.t1213-ui *),[role=tab],[tabindex="0"],input,textarea,select,[draggable=true]';
+  var ITEM = '.fb-wf button,[role=tab],[aria-pressed]:not([role=group] [aria-pressed]),.fc-card,[tabindex="0"]:not(button):not(input):not(textarea):not([role=tabpanel]):not([role=region]):not([role=group]):not([role=dialog]):not([role=status])';
+  var acts = [], done = {}, built = false, early = []; // (t241) presses made before the activities are known
   try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
   try { var sd = window.samaiSco && samaiSco.live && JSON.parse(samaiSco.get('cmi.suspend_data') || 'null'); (sd && sd.acts || []).forEach(function (k) { done[k] = 1; }); } catch (e) { }
   var vis = function (e) { return !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length); };
@@ -11244,47 +11614,73 @@ if ("IntersectionObserver" in window && !reduced) {
     [].forEach.call(document.querySelectorAll('#lesson > .section[id]'), function (sec, si) {
       var j = 0;
       [].forEach.call(sec.children, function (b) {
-        if (b.matches(SKIP) || !b.querySelector(CTRL)) return;
-        var a = { el: b, key: sec.id + ':' + (j++), sec: sec, si: si, quiz: [].slice.call(b.querySelectorAll('.quiz')), tours: [].slice.call(b.querySelectorAll('.tour')), wins: [].slice.call(b.querySelectorAll('.ps-win')), got: new Set(), groups: new Set() };
+        if (b.matches(SKIP) || !(b.querySelector(CTRL) || b.querySelector('video'))) return;
+        var a = { el: b, key: sec.id + ':' + (j++), sec: sec, si: si, quiz: [].slice.call(b.querySelectorAll('.quiz')), tours: [].slice.call(b.querySelectorAll('.tour')), wins: [].slice.call(b.querySelectorAll('.ps-win')), vids: [].slice.call(b.querySelectorAll('video')), got: new Set(), groups: new Set() };
         if (b.matches('.quiz')) a.quiz.push(b);
-        a.flagged = a.quiz.length || a.tours.length || a.wins.length;
+        a.flagged = a.quiz.length || a.vids.length || a.tours.length || a.wins.length; // (progress rule 2026-11-19) tours and prompt windows: one interaction
         a.items = a.flagged ? [] : [].filter.call(b.querySelectorAll(ITEM), vis);
-        a.need = a.flagged ? 0 : a.items.length + [].filter.call(b.querySelectorAll('[role=group]'), function (g) { return vis(g) && g.querySelector('button:not([disabled]),[aria-pressed]:not([disabled])') && !g.querySelector(ITEM); }).length;
+        a.need = a.items.length + [].filter.call(b.querySelectorAll('[role=group]'), function (g) { return vis(g) && g.querySelector('button:not([disabled]),[aria-pressed]:not([disabled])') && !g.querySelector(ITEM); }).length;
         a.live = function () { return [].some.call(b.querySelectorAll(CTRL), function (c) { return vis(c) && !c.disabled; }); };
         a.passive = !a.flagged && !a.live();
-        a.items.forEach(function (it) { if (it.getAttribute('aria-selected') === 'true') a.got.add(it); });
+        a.items.forEach(function (it, i) { if (it.getAttribute('aria-selected') === 'true') a.got.add('i' + i); });
         a.flags = new Set();
         acts.push(a);
       });
     });
   }
+  // (t1213) an item the page shows as the current one counts as opened, however the learner got to it (a stepper's «التالي»)
+  function shown(a) {
+    [].filter.call(a.el.querySelectorAll(ITEM), vis).forEach(function (x, i) {
+      var cur = x.getAttribute('aria-current');
+      if (x.getAttribute('aria-selected') === 'true' || x.getAttribute('aria-pressed') === 'true' || (cur && cur !== 'false')) a.got.add('i' + i);
+    });
+  }
   function isDone(a) {
     if (done[a.key]) return true;
     var ok;
-    if (a.flagged) ok = a.quiz.concat(a.tours, a.wins).every(function (x) { return a.flags.has(x); });
+    if (a.flagged) ok = a.quiz.concat(a.vids).every(function (x) { return a.flags.has(x) || (x.tagName === 'VIDEO' ? watched(x) : x.classList.contains('is-done') || x.classList.contains('is-fin')); }) && a.tours.every(function (t, i) { return a.flags.has(t) || a.flags.has('t' + i); }) && a.wins.every(function (w, i) { return a.flags.has(w) || a.flags.has('w' + i) || w.classList.contains('is-done'); }); // (t241) also as it stands
     else if (a.passive && !a.live()) ok = true; // ponytail: plays by itself, nothing to press
-    else ok = a.need ? a.got.size + a.groups.size >= a.need : a.flags.size > 0;
+    else { if (a.need) shown(a); ok = a.need ? a.got.size + a.groups.size >= a.need : a.flags.size > 0; }
     if (ok) { done[a.key] = 1; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) { } }
     return ok;
   }
-  function owner(t) { for (var i = 0; i < acts.length; i++) if (acts[i].el.contains(t)) return acts[i]; return null; }
+  function relink() { // (t241) a block the page has drawn again: the activity follows the new one (same section, same place)
+    acts.forEach(function (a) {
+      if (a.el.isConnected) return;
+      var sec = document.getElementById(a.sec.id); if (!sec) return;
+      var j = 0, idx = +a.key.slice(a.key.lastIndexOf(':') + 1), b = null;
+      [].forEach.call(sec.children, function (c) { if (c.matches(SKIP) || !(c.querySelector(CTRL) || c.querySelector('video'))) return; if (j++ === idx) b = c; });
+      if (!b) return;
+      a.el = b; a.sec = sec; a.quiz = [].slice.call(b.querySelectorAll('.quiz')); if (b.matches('.quiz')) a.quiz.push(b);
+      a.tours = [].slice.call(b.querySelectorAll('.tour')); a.wins = [].slice.call(b.querySelectorAll('.ps-win')); a.vids = [].slice.call(b.querySelectorAll('video'));
+      if (!a.flagged) a.items = [].filter.call(b.querySelectorAll(ITEM), vis);
+    });
+  }
+  function owner(t) { relink(); for (var i = 0; i < acts.length; i++) if (acts[i].el.contains(t)) return acts[i]; return null; }
 
   function press(e) {
     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    if (!built) { early.push(['p', e.target]); return; } // (t241) counted once the activities are known
+    hit(e);
+  }
+  function hit(e) {
     var a = owner(e.target); if (!a || a.flagged) return;
-    var it = a.items.filter(function (x) { return x.contains(e.target); })[0];
-    if (it) a.got.add(it);
+    var it = [].filter.call(a.el.querySelectorAll(ITEM), vis).findIndex(function (x) { return x.contains(e.target); });
+    if (it >= 0) a.got.add('i' + it);
     var g = e.target.closest('[role=group]'); if (g && a.el.contains(g) && !g.querySelector(ITEM)) a.groups.add(g);
     if (e.target.closest(CTRL)) a.flags.add(1);
     paint();
   }
   addEventListener('click', press, true); addEventListener('keydown', press, true);
   addEventListener('dragend', press, true); addEventListener('drop', press, true); addEventListener('change', press, true);
-  document.addEventListener('tourcomplete', function (e) { var a = owner(e.target); if (a) { a.flags.add(e.target); paint(); } }, true);
+  addEventListener('pointerup', press, true); // (t241) a drag on a touch screen ends here, with no click
+  document.addEventListener('tourcomplete', function (e) { if (!built) { early.push(['t', e.target]); return; } var a = owner(e.target); if (a) { a.flags.add(e.target); var ti = a.tours.indexOf(e.target); if (ti >= 0) a.flags.add('t' + ti); paint(); } }, true);
+  var watched = function(v){try{var d=v.duration,p=0;if(!d||!isFinite(d))return false;for(var i=0;i<v.played.length;i++)p+=v.played.end(i)-v.played.start(i);return p>=d*0.95||(v.ended&&p>=d*0.9);}catch(e){return false;}};
+  ['timeupdate', 'ended', 'pause'].forEach(function (ev) { document.addEventListener(ev, function (e) { var t = e.target; if (!t || t.tagName !== 'VIDEO' || !watched(t)) return; var a = owner(t); if (a && !a.flags.has(t)) { a.flags.add(t); paint(); } }, true); });
   new MutationObserver(function (ms) {
     ms.forEach(function (m) {
       var t = m.target; if (!t.classList || !(t.classList.contains('is-done') || t.classList.contains('is-fin')) || !t.matches('.quiz,.ps-win')) return;
-      var a = owner(t); if (a) a.flags.add(t);
+      var a = owner(t); if (a) { a.flags.add(t); var wi = a.wins.indexOf(t); if (wi >= 0) a.flags.add('w' + wi); }
     });
     paint();
   }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -11306,6 +11702,7 @@ if ("IntersectionObserver" in window && !reduced) {
   var lastSig = '';
   function paint() {
     if (!box) return;
+    relink(); // (t241)
     var left = acts.filter(function (a) { return !isDone(a); }), n = acts.length - left.length;
     var sig = left.map(function (a) { return a.key; }).join('|'); if (sig === lastSig && count.textContent) return; lastSig = sig;
     var all = !left.length;
@@ -11330,13 +11727,529 @@ if ("IntersectionObserver" in window && !reduced) {
     });
   }
   window.samaiActs = {
+    ready: function () { return built; }, // (t240)
     left: function () { if (!built) return 1; return acts.filter(function (a) { return !isDone(a); }).length; },
     frac: function () { return acts.length ? 1 - this.left() / acts.length : 1; },
     ids: function () { return Object.keys(done); },
+    items: function () { if (!built) return []; relink(); return acts.map(function (a) { return { key: a.key, el: a.el, sec: a.sec, si: a.si, done: isDone(a), kind: a.quiz.length ? 'quiz' : a.vids.length ? 'video' : 'act' }; }); }, // (t241)
     list: function () { return acts.map(function (a) { return { key: a.key, done: isDone(a), cls: a.el.className, need: a.need, got: a.got.size + a.groups.size, flagged: !!a.flagged }; }); }
   };
-  function start() { build(); built = true; ui(); paint(); setInterval(paint, 1500); }
+  function start() {
+    build(); built = true;
+    early.splice(0).forEach(function (x) { if (x[0] === 'p') hit({ target: x[1] }); else { var a = owner(x[1]); if (a) { a.flags.add(x[1]); var ti = a.tours.indexOf(x[1]); if (ti >= 0) a.flags.add('t' + ti); } } }); // (t241)
+    ui(); paint(); setInterval(paint, 1500);
+  }
   if (document.readyState === 'complete') setTimeout(start, 800); else addEventListener('load', function () { setTimeout(start, 800); });
+})();
+</script>
+<script id="t220-autofit">
+/* (t220, 2026-11-19) dynamic autofit: the page's own parts measure their sizes once (a card deck takes its tallest card's
+   height, a tour places its ring on the part to press), but a row can change its layout later without the width changing
+   (text first, t192, re-decides after every click; a font arrives; a screen is drawn smaller to fit). Then a card's
+   words spill out of it, or the ring stays where a button used to be. This watches for exactly that and asks the parts to
+   measure again, with the signals they already answer (a font arrived: everything is measured again; a resize: the tour
+   places its ring again). Nothing is redrawn while all is in place. */
+(function () {
+  if (window.__t220) return; window.__t220 = 1;
+  var fonts = document.fonts;
+  var tries = new WeakMap(), lastAsk = 0, pend = 0;
+  function seen(e) { return !!(e && e.getClientRects().length) && getComputedStyle(e).visibility !== "hidden"; }
+  // boxes whose height a script fixed: the decks' cards and results, and any part with a measured height of its own
+  function fixedBoxes() {
+    var out = [].slice.call(document.querySelectorAll(".rc-card,.rc-verdict,.fb-sort-card"));
+    [].forEach.call(document.querySelectorAll("[style*='height']"), function (e) { if (e.style.height && /px$/.test(e.style.height)) out.push(e); });
+    return out;
+  }
+  function spills(e) {
+    if (!seen(e) || e.classList.contains("is-probe") || e.classList.contains("is-gone")) return false;
+    var cs = getComputedStyle(e); if (cs.overflowY !== "visible") return false;
+    if (e.scrollHeight - e.clientHeight > 2) {
+      // the extra height must come from content in the flow (not a placed decoration)
+      var bottom = e.getBoundingClientRect().bottom, deep = 0;
+      [].forEach.call(e.children, function (k) { if (!seen(k)) return; var p = getComputedStyle(k).position; if (p === "absolute" || p === "fixed") return; deep = Math.max(deep, k.getBoundingClientRect().bottom - bottom); });
+      return deep > 2;
+    }
+    return false;
+  }
+  function remeasure(why) {
+    var now = Date.now(); if (now - lastAsk < 250) { later(300); return; } lastAsk = now;
+    try { if (fonts && fonts.dispatchEvent) fonts.dispatchEvent(new Event("loadingdone")); } catch (e) {}
+    try { dispatchEvent(new Event("resize")); } catch (e) {}
+    later(450); // and look again once they have
+  }
+  function check() {
+    pend = 0;
+    var ask = false;
+    fixedBoxes().forEach(function (e) {
+      if (!spills(e)) { tries.delete(e); return; }
+      var n = (tries.get(e) || 0) + 1; tries.set(e, n);
+      if (n <= 3) ask = true;   // a part that cannot be helped is left after three tries (no loop)
+    });
+    if (ask) remeasure();
+  }
+  function later(ms) { clearTimeout(pend); pend = setTimeout(function () { requestAnimationFrame(check); }, ms || 120); }
+  addEventListener("load", function () { later(600); later(1500); });
+  if (fonts && fonts.ready) fonts.ready.then(function () { later(500); });
+  addEventListener("resize", function () { later(500); }, { passive: true });
+  document.addEventListener("click", function () { setTimeout(function () { later(80); }, 420); setTimeout(function () { later(80); }, 1300); }, true);
+  // a row re-laid out by text first (t192/t179) or a card dealt: look again
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) { var c = list[i].target.className; if (typeof c === "string" && /\btf-|\brc-card\b|\bfb-sort-card\b|\bis-top\b/.test(c + " " + (list[i].oldValue || ""))) { later(160); return; } }
+    });
+    var root = document.getElementById("lesson") || document.querySelector("main") || document.body;
+    mo.observe(root, { attributes: true, attributeFilter: ["class"], attributeOldValue: true, subtree: true });
+  }
+
+  /* the tour's ring and hand: placed on the part to press when the step starts; if the part then moves inside the tour
+     (its row re-laid out, the screen fitted again) while the ring stays, the tour is asked to place them again */
+  var marks = new Map();
+  // where the ring belongs: the part, grown (as the tour grows it) to any open menu inside it
+  function want(tg) {
+    var r = tg.getBoundingClientRect(), a = [r.left, r.top, r.right, r.bottom];
+    [].forEach.call(tg.querySelectorAll("[data-tour-include]"), function (m) {
+      if (!m.getClientRects().length) return; var q = m.getBoundingClientRect();
+      a = [Math.min(a[0], q.left), Math.min(a[1], q.top), Math.max(a[2], q.right), Math.max(a[3], q.bottom)];
+    });
+    return a;
+  }
+  function watch() {
+    document.querySelectorAll(".tour").forEach(function (t) {
+      var tg = t.querySelector(".is-target"), spot = t.querySelector(".tour-spot");
+      if (!tg || !spot || !seen(tg)) { marks.delete(t); return; }
+      var s = spot.getBoundingClientRect(), a = want(tg);
+      var off = Math.max(Math.abs(s.left - a[0]), Math.abs(s.top - a[1]), Math.abs(s.right - a[2]), Math.abs(s.bottom - a[3]));
+      var still = [s.left, s.top, s.width, s.height].map(Math.round).join(), key = spot.style.cssText, m = marks.get(t);
+      if (!m || m.key !== key || m.tg !== tg) { m = { key: key, tg: tg, asked: 0, still: still, bad: 0 }; marks.set(t, m); }
+      // the ring sits a few pixels outside its part (more on a scaled screen); past that, while the ring itself is at rest
+      // (not gliding to the part), on two looks running: the part moved and the ring did not: place it again
+      if (off > 16 && still === m.still) m.bad++; else m.bad = 0;
+      m.still = still;
+      if (m.bad >= 2 && m.asked < 4) { m.asked++; m.bad = 0; dispatchEvent(new Event("resize")); }
+    });
+  }
+  setInterval(function () { if (!document.hidden && document.querySelector(".tour .is-target")) watch(); }, 200);
+})();
+</script>
+<script id="t231-steady">
+/* (t231, 2026-12-02) while the learner works in the page (a press, a key) and for a while after, the browser does not move
+   the page to keep some other part where it was (scroll anchoring): a block that grows under the learner's eyes (a prompt
+   typing itself in, a result filling) moved the page under them, by up to the page's height. */
+(function () {
+  if (window.__t231) return; window.__t231 = 1;
+  var R = document.documentElement, t = 0;
+  function hold() { R.style.overflowAnchor = "none"; clearTimeout(t); t = setTimeout(function () { R.style.overflowAnchor = ""; }, 8000); }
+  ["pointerdown", "keydown"].forEach(function (k) { addEventListener(k, hold, true); });
+})();
+</script>
+<style id="t241-tracker-css">
+/* (t241, 2026-12-09) the DPO-style progress tracker in Samai's palette (navy + --brand-teal) */
+.t241-ring .tr{fill:none;stroke:var(--navy-100,#E8EEF7)}
+.t241-ring .fl{fill:none;stroke:var(--brand-teal,#00AD8B);stroke-linecap:round;transition:stroke-dashoffset .5s ease}
+.t241-ring .ck{fill:none;stroke:var(--brand-teal,#00AD8B);stroke-linecap:round;stroke-linejoin:round}
+/* the ring at the end of «أقسام الدرس» */
+.t241-prog{flex:none;display:inline-flex;align-items:center;gap:8px;margin-inline-start:auto;padding-inline-start:12px;border-inline-start:1px solid var(--line,#E3E9F2);color:var(--text-primary,#002366);line-height:1.2}
+.t241-prog-t{display:flex;flex-direction:column;white-space:nowrap}
+.t241-prog-t b{font-size:14px;font-weight:700}
+.t241-prog-t span{font-size:11px;font-weight:500;color:var(--muted,#6C737F)}
+.t241-prog.is-done .t241-prog-t b{color:#00806A}
+@media (max-width:600px){.t241-prog{gap:6px;padding-inline-start:8px}.t241-prog-t span{display:none}.t241-prog-t b{font-size:13px}}
+/* on each activity */
+.t241-st{display:flex;align-items:center;gap:6px;width:-moz-fit-content;width:fit-content;max-width:100%;margin:0 0 10px;padding:4px 12px;border-radius:999px;border:1px solid var(--line,#E3E9F2);background:var(--navy-50,#F4F7FC);color:var(--text-primary,#002366);font-size:12.5px;font-weight:600;line-height:1.5}
+.t241-st.is-done{background:#EAF7F4;border-color:#00AD8B55;color:#00806A}
+.t241-st .dot{flex:none;width:11px;height:11px;border-radius:50%;border:2px solid var(--navy-300,#A9BAD6)}
+.t241-st .s{display:none}
+@media (max-width:600px){.t241-st .l{display:none}.t241-st .s{display:inline}}
+/* the end of the lesson (replaces the old list of what is left) */
+.acts-box{display:none!important}
+.t241-sum{margin-block:16px 8px}
+.t241-sum .in{padding:20px 24px;border:1px solid var(--line,#E3E9F2);border-radius:16px;background:var(--navy-50,#F4F7FC)}
+.t241-sum.is-done .in{border-color:#00AD8B66;background:#EAF7F4}
+.t241-sum-h{display:flex;align-items:center;gap:14px}
+.t241-sum-h .t241-ring{flex:none}
+.t241-sum-h .k{margin:0;font-size:12px;font-weight:600;color:var(--muted,#6C737F)}
+.t241-sum-h h3{margin:2px 0 4px;font-size:18px;color:var(--text-primary,#002366)}
+.t241-sum-h p{margin:0;font-size:13.5px;color:var(--text,#384250)}
+.t241-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.t241-li{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#E3E9F2);border-radius:10px;background:#fff;font:inherit;font-size:14px;color:var(--text,#384250);text-align:start}
+button.t241-li{cursor:pointer;transition:border-color .2s}
+button.t241-li:hover,button.t241-li:focus-visible{border-color:var(--navy-300,#A9BAD6)}
+.t241-li .ic{flex:none;color:var(--brand-primary,#2F3068)}
+.t241-li .nm{flex:1;min-width:0}
+.t241-li .stt{flex:none;font-size:12px;font-weight:600;color:var(--muted,#6C737F)}
+.t241-li.is-done .ic,.t241-li.is-done .stt,.t241-li.is-done>i{color:#00806A}
+@media (max-width:600px){.t241-sum .in{padding:16px}.t241-sum-h h3{font-size:16px}.t241-li{font-size:13px}}
+/* a unit's intro: each lesson card */
+.t241-lc{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;font-weight:600;color:var(--muted,#6C737F)}
+.t241-lc .tx{flex:none;display:inline-flex;align-items:center;gap:4px}
+.t241-lc .br{flex:1;height:6px;border-radius:99px;background:var(--navy-100,#E8EEF7);overflow:hidden}
+.t241-lc .br i{display:block;height:100%;border-radius:inherit;background:var(--brand-teal,#00AD8B)}
+.t241-lc.is-done{color:#00806A}
+/* (t1213) the ring opens the list of what is left (in place of the box at the end of the lesson) */
+button.t241-prog{font:inherit;background:none;border:0;border-inline-start:1px solid var(--line,#E3E9F2);border-radius:0;cursor:pointer;text-align:start;padding-block:2px}
+button.t241-prog:hover .t241-prog-t b,button.t241-prog.is-open .t241-prog-t b{text-decoration:underline;text-underline-offset:3px}
+button.t241-prog:focus-visible{outline:2px solid var(--brand-teal,#00AD8B);outline-offset:3px;border-radius:8px}
+.t241-prog>.fa-chevron-down{font-size:11px;color:var(--muted,#6C737F);transition:transform .2s}
+.t241-prog.is-open>.fa-chevron-down{transform:rotate(180deg)}
+.t241-sum{display:none!important}
+.t241-dd{position:fixed;z-index:2147483000;box-sizing:border-box;overflow:auto;padding:16px;border:1px solid var(--line,#E3E9F2);border-radius:16px;background:#fff;box-shadow:0 16px 40px rgba(0,35,102,.16);direction:rtl;text-align:right;font-family:inherit;color:var(--text,#384250)}
+.t241-dd[hidden]{display:none}
+.t241-dd-h{display:flex;flex-direction:column;gap:2px;margin:0 2px 12px}
+.t241-dd-h b{font-size:17px;color:var(--text-primary,#002366)}
+.t241-dd-h span{font-size:12.5px;color:var(--muted,#6C737F)}
+.t241-dd.is-done .t241-dd-h b{color:#00806A}
+.t241-dd-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.t241-dr{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line,#E3E9F2);border-radius:14px;background:#fff;font:inherit;text-align:start;color:inherit}
+button.t241-dr{cursor:pointer;transition:border-color .2s,background .2s}
+button.t241-dr:hover,button.t241-dr:focus-visible{border-color:var(--navy-300,#A9BAD6);background:var(--navy-50,#F4F7FC);outline:none}
+.t241-dr .no{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy-50,#F4F7FC);font-size:13px;font-weight:700;color:var(--text-primary,#002366)}
+.t241-dr .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t241-dr .tx b{font-size:14.5px;font-weight:700;color:var(--text-primary,#002366)}
+.t241-dr .tx span{font-size:12.5px;color:var(--muted,#6C737F)}
+.t241-dr>i{flex:none;color:var(--text-primary,#002366)}
+.t241-dr.is-done{background:#F4FBF9;border-color:#00AD8B44}
+.t241-dr.is-done .no{background:#EAF7F4;color:#00806A}
+.t241-dr.is-done .tx span,.t241-dr.is-done>i{color:#00806A}
+@media (max-width:600px){.t241-dd{padding:12px;border-radius:14px}.t241-dr{padding:10px 12px;gap:10px}.t241-dr .tx b{font-size:13.5px}}
+
+</style>
+<script id="t241-tracker">
+/* (t241, 2026-12-09) the lesson's progress, shown the way the DPO course shows it (user: «add the same tracker as the DPO
+   progress tracker for SAMAI 2»):
+   · lesson: a ring with the lesson's percentage at the end of «أقسام الدرس»; on each activity a chip — done, or what is left
+     to do; at the end of the lesson what is done and what is left, each left item with a way to it (DPO pd-lsum);
+   · unit intro: on each lesson card of «محتوى الوحدة», that lesson's progress (DPO pd-lcprog) — from this browser's record
+     of the learner's lessons, shown once at least one lesson of the unit has one.
+   The percentage is the one the page reports to the platform (cmi.progress_measure): (sections read + activities done) / 2. */
+(function () {
+  'use strict';
+  if (window.__t241) return; window.__t241 = 1;
+  var S = window.__SAMAI_SCO || {};
+  var pad = function (n) { return ('0' + (n || 0)).slice(-2); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var get = function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  var put = function (k, x) { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { } };
+  var who = function () { return window.samaiSco && samaiSco.who ? ':' + samaiSco.who : ''; };
+  var sumKey = function (u, l) { return 'samai2:sum:' + (S.sec ? S.sec + ':' : '') + 'U' + pad(u) + ':L' + pad(l) + who(); };
+  var ic = function (n) { return '<i class="fa-solid fa-' + n + '" aria-hidden="true"></i>'; };
+  function ring(p, big) {
+    var r = big ? 22 : 14, w = big ? 5 : 4, s = (r + w) * 2, c = 2 * Math.PI * r, m = s / 2;
+    return '<svg class="t241-ring" viewBox="0 0 ' + s + ' ' + s + '" width="' + s + '" height="' + s + '" aria-hidden="true">' +
+      '<circle class="tr" cx="' + m + '" cy="' + m + '" r="' + r + '" stroke-width="' + w + '"/>' +
+      '<circle class="fl" cx="' + m + '" cy="' + m + '" r="' + r + '" stroke-width="' + w + '" stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + (c * (1 - p / 100)).toFixed(2) + '" transform="rotate(-90 ' + m + ' ' + m + ')"/>' +
+      (p >= 100 ? '<path class="ck" d="M' + (m - r * .38).toFixed(1) + ' ' + (m + r * .02).toFixed(1) + 'l' + (r * .26).toFixed(1) + ' ' + (r * .26).toFixed(1) + ' ' + (r * .5).toFixed(1) + ' -' + (r * .52).toFixed(1) + '" stroke-width="' + (w * .75).toFixed(1) + '"/>' : '') + '</svg>';
+  }
+  function go(el) { if (!el) return; try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); } }
+
+  /* ---------- a lesson ---------- */
+  /* (t1213, 2026-12-13) user: «relocate the progress … to be in same place as the progress, not at the end, and put it as a
+     drop list»: the ring in «أقسام الدرس» opens a list of the lesson's activities — what is done, and for each one left what
+     is left to do in it, with a way to it. Nothing at the end of the lesson any more. */
+  function lesson() {
+    var A = window.samaiActs, L = window.samaiSco && samaiSco.lesson;
+    if (!A || !A.items || !A.ready() || !L) { setTimeout(lesson, 400); return; }
+    var toc = document.querySelector('#toc .toc-inner'), host = document.getElementById('lesson');
+    if (!host) return;
+    var prog = null, dd = document.createElement('div');
+    dd.className = 't241-dd'; dd.id = 't241-dd'; dd.hidden = true; dd.setAttribute('role', 'dialog'); dd.setAttribute('aria-label', 'إنجاز الدرس');
+    document.body.appendChild(dd);
+    if (toc) {
+      prog = document.createElement('button'); prog.type = 'button'; prog.className = 't241-prog';
+      prog.setAttribute('aria-haspopup', 'dialog'); prog.setAttribute('aria-expanded', 'false'); prog.setAttribute('aria-controls', 't241-dd');
+      toc.appendChild(prog);
+    }
+    var chips = {}, lastSig = '', lastList = '';
+    var secNo = function (sec) { var all = L.secs || []; for (var k = 0; k < all.length; k++) if (all[k] === sec || all[k].id === (sec && sec.id)) return k + 1; return ''; };
+    var nameOf = function (sec, el) {
+      var h = sec && sec.querySelector('h2');
+      return h ? h.textContent.trim() : '';
+    };
+    var KIND = {
+      quiz: { icon: 'circle-question', left: 'أجب عن الأسئلة حتى تظهر النتيجة لإكماله', fallback: 'اختبر فهمك' },
+      video: { icon: 'circle-play', left: 'شاهد المقطع حتى نهايته لإكماله', fallback: 'مقطع مرئي' },
+      act: { icon: 'hand-pointer', left: 'افتح جميع عناصر النشاط لإكماله', fallback: 'نشاط' }
+    };
+    // what is left in one activity, in the learner's words
+    function leftOf(i, st) {
+      var el = i.el;
+      if (i.kind === 'quiz') return 'أجب عن الأسئلة كلها حتى تظهر نتيجتك';
+      if (i.kind === 'video') return 'شاهد المقطع حتى نهايته';
+      if (el && el.querySelector('.ps-win')) return 'أرسل الأمر حتى تظهر النتيجة';
+      if (el && el.querySelector('.tour')) return 'أكمل الجولة حتى آخر خطوة';
+      if (st && st.need) return 'افتح كل العناصر (فتحت ' + Math.min(st.got, st.need) + ' من ' + st.need + ')';
+      return 'تفاعل مع النشاط لإكماله';
+    }
+    function place() {
+      if (!prog || dd.hidden) return;
+      var r = prog.getBoundingClientRect(), w = Math.min(420, innerWidth - 24);
+      dd.style.width = w + 'px';
+      dd.style.top = Math.round(r.bottom + 8) + 'px';
+      // under the ring, kept inside the screen
+      var left = document.dir === 'rtl' || document.documentElement.dir === 'rtl' ? r.left : r.right - w;
+      dd.style.left = Math.round(Math.max(12, Math.min(left, innerWidth - w - 12))) + 'px';
+      dd.style.maxHeight = Math.max(200, innerHeight - r.bottom - 24) + 'px';
+    }
+    function open(on) {
+      if (!prog) return;
+      dd.hidden = !on; prog.setAttribute('aria-expanded', on ? 'true' : 'false'); prog.classList.toggle('is-open', on);
+      if (on) { lastList = ''; paint(); place(); }
+    }
+    function paint() {
+      var items = A.items(), secs = L.secs, seen = L.rec.seen || {}, stats = {};
+      try { A.list().forEach(function (x) { stats[x.key] = x; }); } catch (e) { }
+      var n = secs.filter(function (s) { return seen[s.id]; }).length, N = secs.length;
+      var d = items.filter(function (i) { return i.done; }).length, M = items.length;
+      var ok = !!(L.was && L.was()) || (M ? d === M : n >= N);
+      var p = ok ? 100 : Math.min(99, Math.floor((M ? d / M : (N ? n / N : 1)) * 100));
+      var sig = [p, ok, n, d].concat(items.map(function (i) { var x = stats[i.key]; return i.key + (i.done ? 1 : 0) + (i.el && i.el.isConnected ? 1 : 0) + (x ? ':' + x.got : ''); })).join('|');
+      var lost = items.some(function (i) { var c = chips[i.key]; return !c || !c.isConnected || c.nextElementSibling !== i.el; });
+      if (sig !== lastSig || lost) {
+        lastSig = sig;
+        put(sumKey(S.u, S.l), { p: p, ok: ok, at: Date.now() });
+        if (prog) {
+          prog.classList.toggle('is-done', ok);
+          prog.setAttribute('aria-label', 'إنجاز الدرس: ' + p + '% — اعرض ما بقي');
+          prog.innerHTML = ring(p) + '<span class="t241-prog-t"><b>' + (ok ? 'اكتمل الدرس' : '<bdi dir="ltr">' + p + '%</bdi>') + '</b></span>' + ic('chevron-down');
+        }
+        items.forEach(function (i) {
+          if (!i.el || !i.el.isConnected) return;
+          var c = chips[i.key];
+          if (!c) { c = chips[i.key] = document.createElement('div'); }
+          if (c.nextElementSibling !== i.el) i.el.parentNode.insertBefore(c, i.el);
+          var K = KIND[i.kind] || KIND.act;
+          c.className = 't241-st ' + (i.done ? 'is-done' : 'is-todo');
+          c.innerHTML = i.done ? ic('circle-check') + '<span>اكتمل النشاط</span>' : '<span class="dot" aria-hidden="true"></span><span class="l">' + esc(leftOf(i, stats[i.key])) + '</span><span class="s">لم يكتمل</span>';
+        });
+      }
+      if (dd.hidden) return;
+      // the list (kept as it is while nothing in it changes, so a press on it is not lost)
+      var rows = items.map(function (i, k) {
+        var st = stats[i.key], sec = i.sec || (i.el && i.el.closest('#lesson > .section')), no = secNo(sec) || (k + 1);
+        var nm = esc(nameOf(sec, i.el) || (KIND[i.kind] || KIND.act).fallback);
+        return i.done
+          ? '<li><div class="t241-dr is-done"><span class="no">' + no + '</span><span class="tx"><b>' + nm + '</b><span>اكتمل</span></span>' + ic('circle-check') + '</div></li>'
+          : '<li><button type="button" class="t241-dr is-todo" data-go="' + esc(i.key) + '"><span class="no">' + no + '</span><span class="tx"><b>' + nm + '</b><span>' + esc(leftOf(i, st)) + '</span></span>' + ic('arrow-left') + '</button></li>';
+      });
+      var list = '<div class="t241-dd-h"><b>' + (ok ? 'اكتمل الدرس' : 'بقي ' + (M - d) + ' من ' + M + ' أنشطة') + '</b><span>' +
+        (ok ? 'أنهيت أنشطة الدرس كلها' : 'يكتمل الدرس حين تنهي كل نشاط فيه') + '</span></div>' +
+        (rows.length ? '<ol class="t241-dd-l">' + rows.join('') + '</ol>' : '');
+      if (list !== lastList) { lastList = list; dd.innerHTML = list; }
+      dd.classList.toggle('is-done', ok);
+    }
+    // (t1213) user: «the progress tracker should [open] via hovering, not clicking»: the list shows while the pointer is on the
+    // ring or on the list itself; a touch screen, which has no hover, opens it with a tap
+    var hoverable = !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches), shut = 0;
+    var stay = function () { clearTimeout(shut); };
+    var leave = function () { clearTimeout(shut); shut = setTimeout(function () { open(false); }, 250); };
+    if (prog) {
+      prog.addEventListener('mouseenter', function () { if (!hoverable) return; stay(); if (dd.hidden) open(true); });
+      prog.addEventListener('mouseleave', function () { if (hoverable) leave(); });
+      dd.addEventListener('mouseenter', function () { if (hoverable) stay(); });
+      dd.addEventListener('mouseleave', function () { if (hoverable) leave(); });
+      prog.addEventListener('focus', function () { if (hoverable && dd.hidden) open(true); });
+      prog.addEventListener('click', function (e) { e.stopPropagation(); if (hoverable) { stay(); if (dd.hidden) open(true); return; } open(dd.hidden); });
+    }
+    dd.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var b = e.target.closest('[data-go]'); if (!b) return;
+      var k = b.getAttribute('data-go'), it = A.items().filter(function (i) { return i.key === k; })[0];
+      open(false); go(it && it.el);
+    });
+    document.addEventListener('click', function (e) { if (!dd.hidden && !dd.contains(e.target) && !(prog && prog.contains(e.target))) open(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !dd.hidden) { open(false); if (prog) prog.focus(); } });
+    addEventListener('resize', place); addEventListener('scroll', place, true);
+    paint(); setInterval(paint, 1000);
+    ['click', 'tourcomplete', 'ended'].forEach(function (t) { document.addEventListener(t, function () { setTimeout(paint, 60); }, true); });
+  }
+
+  /* ---------- a unit's intro: each lesson card shows that lesson's progress ---------- */
+  function intro() {
+    var tries = 0;
+    function paint() {
+      var heads = document.querySelectorAll('#path .u-head[id^="lesson-"]');
+      if (!heads.length) { if (tries++ < 40) setTimeout(paint, 500); return; }
+      var info = [].map.call(heads, function (h) {
+        var l = +(h.id.match(/lesson-(\d+)-head/) || [])[1], rec = get('samai2:' + (S.sec ? S.sec + ':' : '') + 'U' + pad(S.u) + ':L' + pad(l) + who()), sm = get(sumKey(S.u, l));
+        var ok = !!((rec && rec.done) || (sm && sm.ok)), p = ok ? 100 : (sm ? sm.p : 0);
+        return { h: h, ok: ok, p: p, started: !!(rec || sm) };
+      });
+      var any = info.some(function (x) { return x.started; });
+      info.forEach(function (x) {
+        var main = x.h.querySelector('.u-main') || x.h, box = main.querySelector('.t241-lc');
+        if (!any || !x.started) { if (box) box.remove(); return; }
+        if (!box) { box = document.createElement('span'); box.className = 't241-lc'; box.setAttribute('role', 'img'); main.appendChild(box); }
+        box.classList.toggle('is-done', x.ok);
+        box.setAttribute('aria-label', 'إنجاز الدرس: ' + x.p + '%');
+        box.innerHTML = '<span class="tx">' + (x.ok ? ic('circle-check') + 'اكتمل الدرس' : x.started ? 'أنجزت <bdi dir="ltr">' + x.p + '%</bdi>' : 'لم تبدأ بعد') + '</span><span class="br" aria-hidden="true"><i style="width:' + x.p + '%"></i></span>';
+      });
+    }
+    paint(); setInterval(paint, 3000);
+    addEventListener('storage', paint); document.addEventListener('visibilitychange', paint);
+  }
+
+  function start() { if (S.kind === 'lesson') lesson(); else if (S.kind === 'unit') intro(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<style id="t1213m">
+/* (t1213m, 2026-12-13) phone and tablet fixes from the platform test (N90, N92, N93) */
+html{scroll-padding-top:calc(var(--t1213-toc,var(--toc)) + 20px)!important}
+/* N90/N93 · the section tabs: never cut. At any width they wrap onto a second line instead of running off the edge
+   (a lesson with many sections, such as energy U03_L02 with ten, ran off even a desktop screen) */
+#toc .toc-inner{height:auto;flex-wrap:nowrap}
+#toc .toc-list{flex:1 1 auto;min-width:0;flex-wrap:wrap;overflow:visible;row-gap:4px;-webkit-mask-image:none!important;mask-image:none!important}
+#toc .toc-list>.toc-btn{flex:none;max-width:100%}
+/* N90 · below 560px they are numbered steps: the open section shows its name (on two lines if it needs them), the others their number */
+@media (max-width:559px){
+  #toc .toc-list{flex-wrap:nowrap;gap:4px}
+  #toc .toc-list>.toc-btn:not([aria-current="true"]){padding-inline:4px}
+  #toc .toc-list>.toc-btn:not([aria-current="true"])>span:not(.n){display:none}
+  #toc .toc-list>.toc-btn[aria-current="true"]{flex:1 1 auto;min-width:0}
+  #toc .toc-list>.toc-btn[aria-current="true"]>span:not(.n){min-width:0;white-space:normal;line-height:1.3;text-align:start;overflow-wrap:anywhere}
+}
+/* N90 · a strip of cards that scrolls sideways shows it: arrows and a dot per card */
+.t1213-sbar{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0 4px}
+.t1213-sbar[hidden]{display:none}
+.t1213-sbar button.ar{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--navy-200,#C9D4E6);background:var(--surface,#fff);color:var(--text-primary,#002366);font-size:13px;cursor:pointer}
+.t1213-sbar button.ar:disabled{opacity:.35;cursor:default}
+.t1213-sbar .dots{display:flex;align-items:center;gap:6px}
+.t1213-sbar .dots button{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:var(--navy-200,#C9D4E6);cursor:pointer;transition:width .2s,background .2s}
+.t1213-sbar .dots button[aria-current="true"]{width:20px;background:var(--brand-teal,#00AD8B)}
+.t1213-sbar .cnt{min-width:44px;text-align:center;font-size:13px;font-weight:600;color:var(--muted,#6C737F)}
+/* N92 · a step activity on a phone: the step row and a compact «السابق / التالي» row stay above the step, the step scrolls on its own */
+.t1213-step{display:none}
+.t1213-on .t1213-step{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--navy-100,#E8EEF7);border-radius:12px;background:var(--surface,#fff);box-shadow:0 6px 16px -12px #00133D55}
+.t1213-on .t1213-step button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--navy-200,#C9D4E6);background:var(--navy-50,#F4F7FC);color:var(--text-primary,#002366);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.t1213-on .t1213-step button:disabled{opacity:.4;cursor:default}
+.t1213-on .t1213-step .c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1.35;text-align:center}
+.t1213-on .t1213-step .c b{font-size:14px;color:var(--text-primary,#002366)}
+.t1213-on .t1213-step .c small{font-size:11.5px;color:var(--muted,#6C737F)}
+.t1213-on>.stx-rail,.t1213-on>.ex-side,.t1213-on>.t1213-step{position:sticky;z-index:5}
+.t1213-on>.ex-side{background:var(--surface,#fff)}
+.t1213-on{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-template-areas:"rail" "bar" "panel"!important}
+.t1213-on>.stx-rail,.t1213-on>.ex-side{grid-area:rail!important}
+.t1213-on>.t1213-step{grid-area:bar!important}
+.t1213-on>.stx-panel,.t1213-on>.ex-panel{grid-area:panel!important}
+.t1213-on .stx-nav,.t1213-on .ex-nav{display:none!important}
+.t1213-on>.stx-panel,.t1213-on>.ex-panel{overflow-y:auto;overscroll-behavior-y:auto;padding:16px!important}
+.t1213-on>.stx-rail{overflow-x:auto;scrollbar-width:none;grid-template-columns:repeat(var(--n),minmax(54px,1fr))}
+.t1213-on>.stx-rail::-webkit-scrollbar{display:none}
+.t1213-on .stx-ex .art,.t1213-on .stx-ex .ill,.t1213-on .stx-ex-scene .ill,.t1213-on .stx-visual .ill{max-width:170px!important;max-height:130px;margin-inline:auto}
+.t1213-on .stx-ex .art svg,.t1213-on .stx-ex .ill svg,.t1213-on .stx-ex-scene .ill svg,.t1213-on .stx-visual .ill svg{max-height:130px}
+</style>
+<script id="t1213m-js">
+(function () {
+  'use strict';
+  if (window.__t1213m) return; window.__t1213m = 1;
+  var PHONE = matchMedia('(max-width:699px)');
+  var vis = function (e) { return !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length)); };
+  var tocH = function () { var t = document.getElementById('toc'); return t && vis(t) ? Math.round(t.getBoundingClientRect().height) : 0; };
+  var rtl = function (e) { return getComputedStyle(e).direction === 'rtl'; };
+  var ic = function (n) { return '<i class="fa-solid fa-' + n + '" aria-hidden="true"></i>'; };
+
+  /* ---------- the bar's height: jumps and pinned rows sit under it ---------- */
+  function bar() { document.documentElement.style.setProperty('--t1213-toc', tocH() + 'px'); }
+
+  /* ---------- N90 · sideways strips get arrows and dots ---------- */
+  var SKIP = 'pre,code,textarea,table,#toc,.apps-row,.stx-rail,.ex-list,.t241-dd,[role=dialog]';
+  var strips = [];
+  function kids(s) { return [].filter.call(s.children, function (c) { return vis(c) && !c.classList.contains('t1213-sbar'); }); }
+  function pos(s) {
+    // which card is at the strip's start edge
+    var k = kids(s), sr = s.getBoundingClientRect(), R = rtl(s), best = 0, bd = 1e9;
+    k.forEach(function (c, i) { var r = c.getBoundingClientRect(), d = Math.abs(R ? r.right - sr.right : r.left - sr.left); if (d < bd) { bd = d; best = i; } });
+    var max = s.scrollWidth - s.clientWidth;
+    if (Math.abs(s.scrollLeft) >= max - 4) best = k.length - 1;
+    return { k: k, i: best, start: Math.abs(s.scrollLeft) < 4, end: Math.abs(s.scrollLeft) >= max - 4 };
+  }
+  function goTo(s, i) {
+    var k = kids(s), c = k[Math.max(0, Math.min(k.length - 1, i))]; if (!c) return;
+    var sr = s.getBoundingClientRect(), r = c.getBoundingClientRect();
+    s.scrollBy({ left: rtl(s) ? r.right - sr.right : r.left - sr.left, behavior: 'smooth' });
+  }
+  function paintStrip(x) {
+    var s = x.s, b = x.b, on = s.isConnected && vis(s) && s.scrollWidth > s.clientWidth + 8;
+    b.hidden = !on; if (!on) return;
+    var p = pos(s), n = p.k.length;
+    b.querySelector('.pv').disabled = p.start; b.querySelector('.nx').disabled = p.end;
+    var d = b.querySelector('.dots'), c = b.querySelector('.cnt');
+    if (n <= 10) {
+      c.hidden = true; d.hidden = false;
+      if (d.children.length !== n) { d.innerHTML = ''; for (var i = 0; i < n; i++) { var o = document.createElement('button'); o.type = 'button'; o.setAttribute('aria-label', 'البطاقة ' + (i + 1) + ' من ' + n); o.dataset.i = i; d.appendChild(o); } }
+      [].forEach.call(d.children, function (o, i) { o.setAttribute('aria-current', i === p.i ? 'true' : 'false'); });
+    } else { d.hidden = true; c.hidden = false; c.textContent = (p.i + 1) + ' / ' + n; }
+  }
+  function findStrips() {
+    var root = document.getElementById('lesson'); if (!root) return;
+    root.querySelectorAll('*').forEach(function (s) {
+      if (s.__t1213s || s.children.length < 2 || !vis(s) || s.matches(SKIP) || s.closest(SKIP)) return;
+      var o = getComputedStyle(s).overflowX; if (o !== 'auto' && o !== 'scroll') return;
+      if (s.scrollWidth <= s.clientWidth + 8) return;
+      s.__t1213s = 1;
+      var b = document.createElement('div'); b.className = 't1213-sbar t1213-ui';
+      b.innerHTML = '<button type="button" class="ar pv" aria-label="السابق">' + ic('chevron-right') + '</button><div class="dots"></div><span class="cnt" hidden></span><button type="button" class="ar nx" aria-label="التالي">' + ic('chevron-left') + '</button>';
+      if (!rtl(s)) { b.querySelector('.pv').innerHTML = ic('chevron-left'); b.querySelector('.nx').innerHTML = ic('chevron-right'); }
+      s.parentNode.insertBefore(b, s.nextSibling);
+      var x = { s: s, b: b }; strips.push(x);
+      b.addEventListener('click', function (e) {
+        var t = e.target.closest('button'); if (!t) return;
+        var p = pos(s);
+        if (t.classList.contains('pv')) goTo(s, p.i - 1); else if (t.classList.contains('nx')) goTo(s, p.i + 1); else if (t.dataset.i) goTo(s, +t.dataset.i);
+      });
+      var tm; s.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { paintStrip(x); }, 80); }, { passive: true });
+      s.addEventListener('scrollend', function () { paintStrip(x); }, { passive: true });
+      paintStrip(x);
+    });
+    strips.forEach(paintStrip);
+  }
+
+  /* ---------- N92 · step activities on a phone ---------- */
+  var acts = [];
+  function findSteps() {
+    document.querySelectorAll('#lesson .stx, #lesson .explorer').forEach(function (r) {
+      if (r.__t1213a) return;
+      var side = r.querySelector(':scope > .stx-rail, :scope > .ex-side'), panel = r.querySelector(':scope > .stx-panel, :scope > .ex-panel');
+      var pv = r.querySelector('.ex-step.prev'), nx = r.querySelector('.ex-step.next');
+      if (!side || !panel || !pv || !nx) return;
+      r.__t1213a = 1;
+      var st = r.classList.contains('stx');
+      var b = document.createElement('div'); b.className = 't1213-step t1213-ui'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', st ? 'التنقل بين المراحل' : 'التنقل بين البطاقات');
+      b.innerHTML = '<button type="button" class="pv">' + ic('arrow-right') + '<span>السابق</span></button><span class="c" aria-live="polite"><b></b><small>اسحب الشاشة أو استخدم الأسهم</small></span><button type="button" class="nx"><span>التالي</span>' + ic('arrow-left') + '</button>';
+      side.parentNode.insertBefore(b, side.nextSibling);
+      b.querySelector('.pv').addEventListener('click', function () { pv.click(); });
+      b.querySelector('.nx').addEventListener('click', function () { nx.click(); });
+      acts.push({ r: r, side: side, panel: panel, pv: pv, nx: nx, b: b, st: st, last: -1 });
+    });
+  }
+  function paintStep(a) {
+    var on = PHONE.matches && vis(a.r);
+    a.r.classList.toggle('t1213-on', on);
+    if (!on) { a.panel.style.maxHeight = ''; a.side.style.top = ''; a.b.style.top = ''; return; }
+    var tabs = [].filter.call(a.side.querySelectorAll('[role=tab]'), vis), i = -1;
+    tabs.forEach(function (t, k) { if (t.getAttribute('aria-selected') === 'true') i = k; });
+    a.b.querySelector('b').textContent = (a.st ? 'المرحلة ' : '') + (i + 1) + ' من ' + tabs.length;
+    a.b.querySelector('.pv').disabled = !!a.pv.disabled; a.b.querySelector('.nx').disabled = !!a.nx.disabled;
+    var top = tocH(), sh = Math.round(a.side.getBoundingClientRect().height), bh = Math.round(a.b.getBoundingClientRect().height);
+    a.side.style.top = top + 'px'; a.b.style.top = (top + sh) + 'px';
+    a.panel.style.maxHeight = Math.max(260, innerHeight - top - sh - bh - 24) + 'px';
+    if (i !== a.last) {
+      if (a.last >= 0) a.panel.scrollTop = 0;
+      a.last = i;
+      // keep the open step visible in the row
+      var t = tabs[i]; if (t && a.side.scrollWidth > a.side.clientWidth) { var sr = a.side.getBoundingClientRect(), r = t.getBoundingClientRect(); if (r.left < sr.left || r.right > sr.right) a.side.scrollBy({ left: r.left - sr.left - (sr.width - r.width) / 2, behavior: 'smooth' }); }
+    }
+  }
+
+  var busy = 0;
+  function all() { busy = 0; bar(); findStrips(); findSteps(); acts.forEach(paintStep); }
+  function soon() { if (!busy) busy = setTimeout(all, 250); }
+  function start() {
+    all(); setTimeout(all, 1500); setInterval(function () { bar(); acts.forEach(paintStep); strips.forEach(paintStrip); }, 1000);
+    addEventListener('resize', soon); document.addEventListener('click', soon, true); addEventListener('load', soon);
+    PHONE.addEventListener ? PHONE.addEventListener('change', soon) : PHONE.addListener(soon);
+    if (window.ResizeObserver) { var t = document.getElementById('toc'); if (t) new ResizeObserver(bar).observe(t); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
 </body>

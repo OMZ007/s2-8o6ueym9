@@ -43,7 +43,7 @@ HARD RULES
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<script>window.__SAMAI_SCO={"id":"U02_L00","u":2,"l":0,"kind":"unit","headerScrolls":true,"inner":true};</script>
+<script>window.__SAMAI_SCO={"sec":"health","id":"U02_L00","u":2,"l":0,"kind":"unit","headerScrolls":true,"inner":true};</script>
 <script id="samai-scorm">
 /* ===== SAMAI 2 — one page of the course as a SCORM 2004 SCO (owner, 2026-10-22: «ابدأ بتحويل الدورة الى سكورم… خذ التجربة
    التي هناك والمشاكل وحلولها وطبقها هنا»). The experience of the PDPL course on Athka X (وثائق/دليل-سكورم-ومنصة-أذكى-X.md):
@@ -123,10 +123,18 @@ HARD RULES
   window.samaiView = VIEW;
 
   /* ---------- the tall frame: what sticks follows the part the learner sees; full screens take that part ---------- */
+  var courseNavigation = (window === window.top || new URLSearchParams(location.search).get('course') === '1')
+    && !/(^|\/)index\.html?$/i.test(location.pathname) && !(function () { // (2026-11-22) in an LMS the platform moves between items
+      for (var w = window, i = 0; w && i < 16; i++) {
+        try { if (w.API_1484_11 || w.API) return true; } catch (e) { }
+        try { w = w.parent && w.parent !== w ? w.parent : (w.opener && w.opener !== w ? w.opener : null); } catch (e) { w = null; }
+      }
+      return false;
+    })();
   var css = document.createElement('style'); css.id = 'samai-sco-css';
   css.textContent = [
     /* no page-to-page navigation: the platform moves between items */
-    '.samai-page-nav{display:none!important}',
+    courseNavigation ? '' : '.samai-page-nav{display:none!important}',
     'a.sco-nolink{cursor:default}',
     /* the tours\' full screen and its backdrop: the part the learner sees, not the whole tall frame */
     'html.pd-tall .tour.is-max,html.pd-tall .tour-backdrop{top:var(--pd-vtop)!important;bottom:auto!important;height:var(--pd-vh)!important}',
@@ -184,7 +192,7 @@ HARD RULES
      own tracker reads the window\'s scroll, which never moves there) */
   function trackToc() {
     if (!VIEW.tall()) return;
-    var list = document.getElementById('toc-list'), line = document.getElementById('toc-bar'), secs = document.querySelectorAll('#lesson > .section');
+    var list = document.getElementById('toc-list'), line = document.getElementById('toc-bar'), secs = document.querySelectorAll('#lesson > .section:not(.is-cont)');
     if (!list || !secs.length) return;
     var btns = list.querySelectorAll('.toc-btn'), vt = VIEW.top(), vh = VIEW.height(), k = 0;
     [].forEach.call(secs, function (s, i) { if (s.getBoundingClientRect().top < vt + vh * .35) k = i; });
@@ -213,7 +221,7 @@ HARD RULES
      goes back to following the tall frame. */
   var inner = null, mode = 'none';
   function innerScroll() {
-    var fe = VIEW.frame(), pw = VIEW.host(); if (!fe || !pw) return false;
+    var fe = VIEW.frame(), pw = VIEW.host(); if (!fe || !pw) return false;var keepTop=VIEW.top();
     try {
       var D = pw.document, box = null;
       for (var b = fe.parentElement; b && b !== D.documentElement; b = b.parentElement) { var cs = pw.getComputedStyle(b); if (cs.overflowY !== 'visible') { box = b; break; } }
@@ -257,7 +265,7 @@ HARD RULES
       // the page's own index reads the document's height, which is now the box's: its reading line and its last section are
       // kept here, from the scrolling box, just after the page's own tracker has run in the same frame
       var trq = 0, track = function () {
-        trq = 0; var list = document.getElementById('toc-list'), line = document.getElementById('toc-bar'), secs = document.querySelectorAll('#lesson > .section'); if (!list || !secs.length) return;
+        trq = 0; var list = document.getElementById('toc-list'), line = document.getElementById('toc-bar'), secs = document.querySelectorAll('#lesson > .section:not(.is-cont)'); if (!list || !secs.length) return;
         var max = sc.scrollHeight - sc.clientHeight, k = 0;
         [].forEach.call(secs, function (s2, i) { if (s2.getBoundingClientRect().top < innerHeight * .35) k = i; });
         if (max > 0 && sc.scrollTop >= max - 2) k = secs.length - 1;
@@ -274,7 +282,7 @@ HARD RULES
       sc.addEventListener('scroll', fire, { passive: true });
       addEventListener('resize', later);
       // the frame at the height of the visible box: the page says so (its own height), and one rule in the platform's page
-      var curH = 0, setH = function () {
+      var curH = 0, setH = function () {if(document.fullscreenElement||pw.document.fullscreenElement)return;
         var h = H(); if (h === curH) return; curH = h;
         R.style.setProperty('--sco-own-h', h + 'px');
         pst.textContent = 'iframe[data-sco-inner]{height:' + h + 'px!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important}';
@@ -304,12 +312,12 @@ HARD RULES
       // the frame must come to that height and keep it: if the platform will not have it, back to following
       var bad = 0, n = 0, watch = setInterval(function () {
         n++; var got = fe.getBoundingClientRect().height;
-        bad = Math.abs(got - curH) > 6 ? bad + 1 : 0;
+        bad=(document.fullscreenElement||pw.document.fullscreenElement)?0:(Math.abs(got-curH)>6?bad+1:0);
         if (bad >= 6 && inner) { clearInterval(watch); inner.leave(); }
         if (n > 48) clearInterval(watch);
       }, 250);
       mode = 'inner'; window.samaiSco.mode = mode;
-      try { sc.scrollTop = 0; } catch (e) { }
+      try{sc.scrollTop=keepTop;if(keepTop>0)for(var b9=fe.parentElement;b9&&b9!==pw.document.documentElement;b9=b9.parentElement)if(/(auto|scroll)/.test(pw.getComputedStyle(b9).overflowY))b9.scrollTop=0}catch(e){}
       VIEW.update();
       return true;
     } catch (e) { return false; }
@@ -318,8 +326,8 @@ HARD RULES
   var tryUntil = Date.now() + 8000;
   function tryInner() {
     if (!S.inner || mode !== 'none' || !document.body) return;
-    if (VIEW.tall()) { if (!innerScroll()) { mode = 'follow'; window.samaiSco.mode = mode; document.documentElement.setAttribute('data-sco-mode', 'follow'); } }
-    else if (Date.now() > tryUntil) mode = 'follow';
+    if(VIEW.tall()&&!document.fullscreenElement&&!document.querySelector(".tour.is-max")) { if (!innerScroll()) { mode = 'follow'; window.samaiSco.mode = mode; document.documentElement.setAttribute('data-sco-mode', 'follow'); } }
+    ;
   }
   VIEW.on(tryInner);
 
@@ -346,6 +354,12 @@ HARD RULES
 
   /* ---------- no page-to-page links: each page is its own item on the platform ---------- */
   function unlink(root) {
+    if (courseNavigation) {
+      if (window !== window.top) document.querySelectorAll('.samai-page-nav a[href]').forEach(function (a) {
+        var url = new URL(a.href); url.searchParams.set('course', '1'); a.setAttribute('href', url.pathname.split('/').pop() + url.search);
+      });
+      return;
+    }
     [].forEach.call((root || document).querySelectorAll('a[href]'), function (a) {
       var h = a.getAttribute('href') || '';
       if (/^(https?:|mailto:|tel:|#|data:|blob:)/i.test(h) || !/\.html?(#|\?|$)/i.test(h)) return;
@@ -371,16 +385,53 @@ HARD RULES
   function finish() { if (!live || ended) return; ended = true; set(v === 2004 ? 'cmi.session_time' : 'cmi.core.session_time', sessionTime()); commit(true); call('LMSFinish', 'Terminate'); }
   var store = { get: function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set: function (k, x) { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { } } };
   var pad = function (n) { return ('0' + n).slice(-2); };
-  var KEY = 'samai2:U' + pad(S.u || 0) + ':L' + pad(S.l || 0);
-  window.samaiSco = { api: api, version: v, live: live, get: get, set: set, commit: commit, finish: finish, key: KEY, view: VIEW, mode: mode };
+  // (t240, 2026-12-09) the browser's copy is this learner's: kept under the platform's learner id
+  var WHO = ''; try { WHO = live ? String(v === 2004 ? get('cmi.learner_id') : get('cmi.core.student_id')).replace(/[^\w@.\-]/g, '').slice(0, 80) : ''; } catch (e) { WHO = ''; }
+  var KEY = 'samai2:' + (S.sec ? S.sec + ':' : '') + 'U' + pad(S.u || 0) + ':L' + pad(S.l || 0) + (WHO ? ':' + WHO : '');
+  window.samaiSco = { api: api, version: v, live: live, get: get, set: set, commit: commit, finish: finish, key: KEY, who: WHO, view: VIEW, mode: mode };
 
-  /* an intro (the course\'s, a unit\'s): complete once opened */
-  if (S.kind === 'unit' || S.kind === 'intro') {
-    if (v === 2004) { set('cmi.completion_status', 'completed'); set('cmi.progress_measure', '1'); set('cmi.exit', 'normal'); }
-    else if (v === 12) set('cmi.core.lesson_status', 'completed');
-    commit(true);
-    store.set(KEY, { done: 1, at: Date.now() });
-  }
+  /* an intro (the course\'s, a unit\'s): (progress rule 2026-11-19, user) complete once its intro video has been watched
+     (95% of it actually played); an intro without a video: once opened. A learner already complete stays complete. */
+  if (S.kind === 'unit' || S.kind === 'intro') (function () {
+    var done = function () {
+      if (v === 2004) { set('cmi.completion_status', 'completed'); set('cmi.progress_measure', '1'); set('cmi.exit', 'suspend'); } // (t240) the attempt is kept
+      else if (v === 12) set('cmi.core.lesson_status', 'completed');
+      commit(true); store.set(KEY, { done: 1, at: Date.now() });
+    };
+    var st = live ? (v === 2004 ? get('cmi.completion_status') : get('cmi.core.lesson_status')) : '';
+    if (st === 'completed' || st === 'passed') return;
+    var mine = store.get(KEY); if (mine && mine.done) { done(); return; } // (t240) completed before (a new attempt): stays completed
+    if (live) {
+      if (v === 2004) { set('cmi.completion_status', 'incomplete'); set('cmi.exit', 'suspend'); }
+      else set('cmi.core.lesson_status', 'incomplete');
+      commit(true);
+    }
+    /* (t240, 2026-12-09) the parts of the video watched are kept (this browser, and the platform's suspend_data) and added
+       up across openings: a learner who stopped half way goes on from there, not from nothing */
+    var VK = KEY + ':vid', kept = (store.get(VK) || {}).r || [];
+    try { var sd0 = live ? get('cmi.suspend_data') : '', o0 = sd0 ? JSON.parse(sd0) : null; if (o0 && o0.vid) kept = kept.concat(o0.vid); } catch (e) { }
+    var union = function (list) { list = list.filter(function (x) { return x && x[1] > x[0]; }).sort(function (a, b) { return a[0] - b[0]; }); var out = [];
+      list.forEach(function (x) { var l = out[out.length - 1]; if (l && x[0] <= l[1] + 0.75) l[1] = Math.max(l[1], x[1]); else out.push([x[0], x[1]]); }); return out; };
+    var sum = function (list) { return list.reduce(function (s, x) { return s + x[1] - x[0]; }, 0); };
+    var now = function (t) { var r = []; try { for (var i = 0; i < t.played.length; i++) r.push([t.played.start(i), t.played.end(i)]); } catch (e) { } return union(kept.concat(r)); };
+    var lastKeep = 0, keep = function (t, force) { var u = now(t); if (!force && Date.now() - lastKeep < 4000) return; lastKeep = Date.now();
+      var r = u.map(function (x) { return [Math.round(x[0] * 10) / 10, Math.round(x[1] * 10) / 10]; }); store.set(VK, { r: r, d: t.duration });
+      if (live) { set('cmi.suspend_data', JSON.stringify({ v: 1, vid: r })); commit(); } };
+    var watched = function (t) { try { var d = t.duration; if (!d || !isFinite(d)) return false; var p = sum(now(t)); return p >= d * 0.95 || (t.ended && p >= d * 0.9); } catch (e) { return false; } }, fin = false, best = 0;
+    var check = function (e) {
+      var t = e.target; if (fin || !t || t.tagName !== 'VIDEO') return;
+      if (watched(t)) { fin = true; keep(t, true); done(); return; }
+      keep(t, e.type !== 'timeupdate');
+      try {
+        var p = sum(now(t));
+        var k = t.duration ? Math.min(0.99, p / t.duration) : 0;
+        if (live && v === 2004 && k - best >= 0.1) { best = k; set('cmi.progress_measure', k.toFixed(2)); commit(); }
+      } catch (x) { }
+    };
+    ['timeupdate', 'ended', 'pause'].forEach(function (ev) { document.addEventListener(ev, check, true); });
+    var noVideo = function () { if (!fin && !document.querySelector('video')) { fin = true; done(); } };
+    if (document.readyState === 'complete') setTimeout(noVideo, 1500); else addEventListener('load', function () { setTimeout(noVideo, 1500); });
+  })();
 
   /* a lesson: each section counts once the learner has seen it; all of them = complete */
   function lessonProgress() {
@@ -398,8 +449,8 @@ HARD RULES
       if (!live) return;
       var ok = n >= secs.length;
       set('cmi.suspend_data', JSON.stringify({ v: 1, seen: rec.seen, at: rec.at }));
-      if (v === 2004) { set('cmi.progress_measure', Math.min(1, n / secs.length).toFixed(2)); set('cmi.completion_status', ok ? 'completed' : 'incomplete'); set('cmi.exit', ok ? 'normal' : 'suspend'); }
-      else { set('cmi.core.lesson_status', ok ? 'completed' : 'incomplete'); set('cmi.core.exit', ok ? '' : 'suspend'); }
+      if (v === 2004) { set('cmi.progress_measure', Math.min(1, n / secs.length).toFixed(2)); set('cmi.completion_status', ok ? 'completed' : 'incomplete'); set('cmi.exit', 'suspend'); } // (t240) the attempt is kept
+      else { set('cmi.core.lesson_status', ok ? 'completed' : 'incomplete'); set('cmi.core.exit', 'suspend'); }
       commit(ok);
     }
     function look() {
@@ -429,7 +480,7 @@ HARD RULES
   addEventListener('beforeunload', finish);
 })();
 
-</script>
+</script><script id="samai-fs-keep">(function(){"use strict";if(window.__samaiFsKeep)return;window.__samaiFsKeep=1;var D=document,R=D.documentElement;var css=D.createElement("style");css.id="samai-fs-keep-css";css.textContent="html.samai-fs-hold,html.samai-fs-hold body,html.samai-fs-hold #sco-scroller{overflow-anchor:none!important}html.tour-lock,html.tour-lock body{overscroll-behavior:none}";(D.head||R).appendChild(css);function fsOf(d){try{return d.fullscreenElement||d.webkitFullscreenElement||null}catch(e){return null}}function leaveFs(){try{var p=(D.exitFullscreen||D.webkitExitFullscreen).call(D);if(p&&p.catch)p.catch(function(){})}catch(e){}}var UP=[];(function(){var w=window;for(var i=0;i<8;i++){var p,fe;try{if(w.parent===w)break;p=w.parent;fe=w.frameElement;void p.document.documentElement}catch(e){break}if(!fe)break;UP.push({win:p,frame:fe});w=p}})();function busy(){if(fsOf(D)||D.querySelector(".tour.is-max"))return true;for(var i=0;i<UP.length;i++)if(fsOf(UP[i].win.document))return true;return false}function boxes(){var list=[],sc=D.getElementById("sco-scroller");if(sc)list.push(sc);list.push(D.scrollingElement||R);UP.forEach(function(u){var d=u.win.document;for(var b=u.frame.parentElement;b&&b!==d.documentElement;b=b.parentElement){if(b===d.body)continue;if(b.scrollTop||b.scrollLeft||b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1)list.push(b)}list.push(d.scrollingElement||d.documentElement)});return list}function anchorOf(t){return t&&t.closest?t.closest(".tour")||t.closest("video")||null:null}function topOf(el){var y=el.getBoundingClientRect().top;for(var i=0;i<UP.length;i++){var f=UP[i].frame;y+=f.getBoundingClientRect().top+f.clientTop}return y}function take(a){var s={boxes:boxes().map(function(b){return[b,b.scrollTop,b.scrollLeft]}),a:a||null,y:0};if(s.a)s.y=topOf(s.a);return s}function scrollBy(d){var sc=D.getElementById("sco-scroller"),se=D.scrollingElement||R;if(sc&&sc.scrollHeight>sc.clientHeight+1){sc.scrollTop+=d;return}if(se.scrollHeight>se.clientHeight+1){se.scrollTop+=d;return}for(var i=0;i<UP.length;i++){var w=UP[i].win,d2=w.document;for(var b=UP[i].frame.parentElement;b&&b!==d2.documentElement;b=b.parentElement){if(b!==d2.body&&/(auto|scroll)/.test(w.getComputedStyle(b).overflowY)&&b.scrollHeight>b.clientHeight+1){b.scrollTop+=d;return}}var s2=d2.scrollingElement||d2.documentElement;if(s2.scrollHeight>s2.clientHeight+1){s2.scrollTop+=d;return}}}function put(s){s.boxes.forEach(function(x){var b=x[0];if(!b.isConnected)return;if(Math.abs(b.scrollTop-x[1])>1)b.scrollTop=x[1];if(Math.abs(b.scrollLeft-x[2])>1)b.scrollLeft=x[2]});if(s.a&&s.a.isConnected){var d=topOf(s.a)-s.y;if(Math.abs(d)>2)scrollBy(d)}}var last=null,held=null,asked=null,wasBusy=false,timers=[],nq=0;function note(t){if(!busy())last=take(anchorOf(t)||last&&last.a)}function noteSoon(){if(!nq)nq=setTimeout(function(){nq=0;note()},200)}function stopRestore(){timers.forEach(clearTimeout);timers=[]}function restore(s){stopRestore();put(s);requestAnimationFrame(function(){put(s)});[150,500,900].forEach(function(ms){timers.push(setTimeout(function(){put(s)},ms))});timers.push(setTimeout(function(){timers=[];R.classList.remove("samai-fs-hold");note()},1e3))}function check(){var b=busy();if(b&&!wasBusy){held=asked&&Date.now()-asked.t<3e3?asked.s:last||take();asked=null;stopRestore();R.classList.add("samai-fs-hold")}else if(!b&&wasBusy&&held){var s=held;held=null;restore(s)}wasBusy=b}["requestFullscreen","webkitRequestFullscreen"].forEach(function(k){var P=Element.prototype,f=P[k];if(typeof f!=="function")return;P[k]=function(){try{if(!busy()){asked={t:Date.now(),s:take(anchorOf(this)||this)};R.classList.add("samai-fs-hold")}}catch(e){}return f.apply(this,arguments)}});function stay(t){if(!t||!t.closest)t=D.activeElement;var tour=t&&t.closest&&t.closest(".tour");if(!tour)return;var cd=tour.querySelector(".tour-exit-countdown");if(cd&&!cd.hidden)tour.dispatchEvent(new Event("tourstay"))}["pointerdown","touchstart","wheel","keydown"].forEach(function(k){D.addEventListener(k,function(e){if(timers.length&&k!=="pointerdown"){stopRestore();R.classList.remove("samai-fs-hold")}if(k!=="wheel")note(e.target);stay(e.target)},{capture:true,passive:true})});D.addEventListener("play",function(e){stay(e.target)},true);D.addEventListener("scroll",noteSoon,{capture:true,passive:true});function onFs(){var f=fsOf(D);if(f&&f.classList){if(f.classList.contains("tour")&&!f.classList.contains("is-max"))leaveFs();else if(f.closest&&f.closest(".tour")&&!f.classList.contains("tour"))stay(f)}check()}["fullscreenchange","webkitfullscreenchange"].forEach(function(k){D.addEventListener(k,onFs);UP.forEach(function(u){try{u.win.document.addEventListener(k,onFs)}catch(e){}})});UP.forEach(function(u){try{u.win.document.addEventListener("scroll",noteSoon,{capture:true,passive:true});["wheel","touchstart","keydown"].forEach(function(k){u.win.document.addEventListener(k,function(){if(timers.length){stopRestore();R.classList.remove("samai-fs-hold")}},{capture:true,passive:true})})}catch(e){}});try{new MutationObserver(function(ms){for(var i=0;i<ms.length;i++)if(ms[i].target.classList&&ms[i].target.classList.contains("tour")){check();return}}).observe(R,{subtree:true,attributes:true,attributeFilter:["class"]})}catch(e){}addEventListener("load",function(){note();setTimeout(note,1500)});window.samaiFsKeep={take,put,last:function(){return last}}})();</script><script id="samai-pin-fix">window.samaiBarH=function(){var b=document.querySelector(".bar");return b&&getComputedStyle(b).position==="sticky"?b.offsetHeight:0};(function(){var S=window.__SAMAI_SCO||{};if(!S.headerScrolls)return;var c=document.createElement("style");c.id="samai-pin-fix-css";c.textContent=":root{--samai-hdr:var(--header)}body{--header:0px;--bar-h:0px}.bar{--header:var(--samai-hdr)}";(document.head||document.documentElement).appendChild(c)})();</script><script id="samai-layout-keep">window.samaiKeepRow=function(p){if(!p||p.nodeType!==1)return false;if(/^(tablist|group|radiogroup|listbox|toolbar)$/.test(p.getAttribute("role")||""))return true;var cs=getComputedStyle(p);if(/grid/.test(cs.display)&&cs.gridTemplateColumns.trim().split(/\s+/).length>1)return true;if(/(auto|scroll)/.test(cs.overflowX))return true;return /flex/.test(cs.display)&&!/column/.test(cs.flexDirection)&&cs.flexWrap==="nowrap"&&p.children.length>=3};window.samaiKeepBox=function(b){if(b.matches(".tk-band"))return true;for(var i=0;i<b.children.length;i++){var c=b.children[i];if(c.tagName.toLowerCase()==="svg"&&getComputedStyle(c).position==="absolute")return true}return false};</script>
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
@@ -570,8 +621,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 .u-head{display:flex;flex-direction:column;width:100%;padding:0;border:0;background:none;text-align:start;cursor:pointer;font:inherit;color:inherit}
 .u-head:focus-visible{outline:3px solid var(--navy-600);outline-offset:-3px;border-radius:var(--radius-md)}
 .u-band{display:flex;align-items:center;justify-content:space-between;padding:var(--space-5) var(--pad);background:var(--navy-100);transition:background var(--dur-3) var(--ease)}
-.u-num{display:inline-flex;align-items:baseline;gap:10px;font-size:40px;font-weight:700;line-height:1;color:var(--text-primary);font-variant-numeric:tabular-nums;transition:color var(--dur-3) var(--ease)}
-.u-num-l{font-size:18px;font-weight:600}
+.u-num{font-size:40px;font-weight:700;line-height:1;color:var(--text-primary);font-variant-numeric:tabular-nums;transition:color var(--dur-3) var(--ease)}
 .u-ic{display:grid;place-items:center;width:var(--control-md);height:var(--control-md);border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--navy-200);color:var(--text-primary);font-size:17px;transition:background var(--dur-3) var(--ease),color var(--dur-3) var(--ease),border-color var(--dur-3) var(--ease)}
 .u-main{display:block;padding:var(--space-5) var(--pad)}
 /* titles take only the room they need; cards side by side are evened out in the script */
@@ -651,15 +701,17 @@ ul,ol{margin:0;padding:0;list-style:none}
 .ex-read.is-done .ex-read-top i{color:var(--brand-teal)}
 .bar-track{height:4px;border-radius:2px;background:var(--navy-150);overflow:hidden}
 .bar-track i{display:block;height:100%;width:0;border-radius:2px;background:var(--brand-teal);transition:width var(--dur-4) var(--ease)}
-.ex-list{display:grid;gap:var(--space-1)}
+.ex-list{container:unit-terms-list/inline-size;display:grid;gap:var(--space-1)}
 .ex-tab{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--control-md);padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-sm);background:none;text-align:start;font-size:var(--fs-3);font-weight:600;line-height:1.5;color:var(--ink);cursor:pointer;transition:background var(--dur-2) var(--ease),color var(--dur-2) var(--ease)}
 .ex-tab .n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--navy-100);font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;transition:background var(--dur-2) var(--ease),color var(--dur-2) var(--ease),border-color var(--dur-2) var(--ease)}
-.ex-tab .t{flex:1;min-width:0}
+.ex-tab .t{flex:1;min-width:0;display:grid;gap:1px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.ex-tab-en{font-size:var(--fs-1);font-weight:500;line-height:1.3;color:var(--muted);text-align:right}
 .ex-tab .ok{flex:none;font-size:12px;color:var(--brand-teal);opacity:0;transition:opacity var(--dur-2) var(--ease)}
 .ex-tab.seen .ok{opacity:1}
 @media (hover:hover){.ex-tab:hover{background:var(--navy-100)}}
 .ex-tab[aria-selected="true"]{background:var(--navy-800);color:var(--on)}
 .ex-tab[aria-selected="true"] .n{background:var(--on-surface-2);border-color:var(--on-line);color:var(--on)}
+.ex-tab[aria-selected="true"] .ex-tab-en{color:var(--on-2)}
 .ex-tab[aria-selected="true"] .ok{color:var(--on-2)}
 .ex-panel{display:flex;flex-direction:column;min-height:100%;padding:var(--space-7);border-radius:var(--radius-md);background:var(--surface);border:1px solid var(--navy-200);box-shadow:var(--shadow-sm)}
 .ex-stack{display:grid;padding-bottom:var(--space-7)}
@@ -760,16 +812,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 @media (max-width:1100px){
   .explorer{grid-template-columns:260px minmax(0,1fr)}
 }
-@media (max-width:860px){
-  .explorer{grid-template-columns:minmax(0,1fr)}
-  .ex-side,.ex-panel{min-width:0}
-  /* the list becomes one row of chips that scrolls sideways */
-  .ex-list{display:flex;gap:var(--space-2);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:var(--space-1)}
-  .ex-list::-webkit-scrollbar{display:none}
-  .ex-tab{flex:none;width:auto;white-space:nowrap;scroll-snap-align:start;background:var(--surface);border:1px solid var(--navy-100)}
-  .ex-panel,.q-body,.q-done{padding:var(--space-6)}
-  .q-head{padding:var(--space-4)}
-}
+@media (max-width:860px){.q-body,.q-done{padding:var(--space-6)}.q-head{padding:var(--space-4)}}@media (max-width:699px){.explorer{grid-template-columns:minmax(0,1fr)}.ex-side,.ex-panel{min-width:0}.ex-list{display:flex;gap:var(--space-2);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:var(--space-1)}.ex-list::-webkit-scrollbar{display:none}.ex-tab{flex:none;width:auto;max-inline-size:min(260px,100%);white-space:nowrap;scroll-snap-align:start;background:var(--surface);border:1px solid var(--navy-100)}.ex-panel{padding:var(--space-6)}}
 @media (max-width:560px){
   .qcta{grid-template-columns:auto minmax(0,1fr);padding:var(--space-5)}
   .qcta .btn-on{grid-column:1/-1}
@@ -1064,11 +1107,7 @@ b,strong{font-weight:700}
 .ex-item.swap>:nth-child(2){animation-delay:50ms}
 .ex-item.swap>:nth-child(3){animation-delay:100ms}
 /* phones: the sideways term strip fades on the side where more terms wait */
-@media (max-width:860px){
-  .ex-list.more-e{-webkit-mask-image:linear-gradient(to right,transparent,#000 48px);mask-image:linear-gradient(to right,transparent,#000 48px)}
-  .ex-list.more-s{-webkit-mask-image:linear-gradient(to left,transparent,#000 48px);mask-image:linear-gradient(to left,transparent,#000 48px)}
-  .ex-list.more-s.more-e{-webkit-mask-image:linear-gradient(to right,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,transparent,#000 48px,#000 calc(100% - 48px),transparent)}
-}
+@media (max-width:699px){.ex-list.more-e{-webkit-mask-image:linear-gradient(to right,transparent,#000 48px);mask-image:linear-gradient(to right,transparent,#000 48px)}.ex-list.more-s{-webkit-mask-image:linear-gradient(to left,transparent,#000 48px);mask-image:linear-gradient(to left,transparent,#000 48px)}.ex-list.more-s.more-e{-webkit-mask-image:linear-gradient(to right,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(to right,transparent,#000 48px,#000 calc(100% - 48px),transparent)}}
 
 /* ---- the hero's ring, refined (owner, 2026-10-12) ---- */
 /* the route: one faint line through every unit and station, so the dots read as stops on one way */
@@ -1134,7 +1173,7 @@ b,strong{font-weight:700}
 .q-step{flex:none;white-space:nowrap}
 .q-dots{flex:0 1 auto;min-width:0}
 .q-dots i{flex:0 1 24px;min-width:8px}
-@media (max-width:860px){.xp .ex-tab{max-width:min(260px,100%)}}
+@media (max-width:699px){.xp .ex-tab{max-width:min(260px,100%)}}
 .u-main,.u-title,.goal p,.take h3,.take p,.next-note p,.note-box>span,.bridge-line>span,.q-opt .t,.q-def,.refs .steps .txt,.ex-panel{min-width:0;overflow-wrap:break-word}
 /* the simulated application's composer: each control is one piece on one line; the row wraps when it has no room */
 .win-row{flex-wrap:wrap;row-gap:var(--space-2);min-width:0}
@@ -1267,7 +1306,6 @@ b,strong{font-weight:700}
 .uv-frame:focus-visible{box-shadow:0 0 0 3px #00AD8B66,0 24px 48px -28px #00133D80}
 .uv-frame:fullscreen{width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none;background:#000}
 .uv-frame:-webkit-full-screen{width:100%;height:100%;border-radius:0}
-.uv-frame+.uv-frame{margin-top:var(--space-6)}
 .uv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .uv-frame.is-idle{cursor:none}
 /* the cover */
@@ -1346,6 +1384,13 @@ b,strong{font-weight:700}
   .uv-cover-tx{padding-inline-end:72px}
 }
 @media (prefers-reduced-motion:reduce){.uv-big::after{animation:none}.uv-cover,.uv-bar,.uv-hud,.uv-seekfx{transition:none}}
+@media (max-width:600px){
+  .ex-panel,.t218-swipe{touch-action:pan-y}
+  .ex-tab.t218-num{flex-direction:column!important;justify-content:center!important;gap:1px!important;padding-block:3px!important}
+  .ex-tab.t218-num>.ok{order:-1;margin:0!important;font-size:10px!important;line-height:1}
+}
+@media (max-width:600px){.t219-swipe{touch-action:pan-y}}
+header.bar{display:none!important}
 /* ==== SAMAI_POLISH_END ==== */
 </style>
 <script id="t179-resp-shared">
@@ -1402,7 +1447,7 @@ b,strong{font-weight:700}
   // a quiz decides for all its questions and answers at once (its lock() draws each in turn, then keeps the tallest)
   window.SAMAI_quizFit = function (box, walk) {
     box.classList.remove("tf-opts", "tf-feed", "tf-label");
-    if (box.matches(".cf-quiz, .agent-quiz, .kx-sort") || box.closest(SKIP)) return; // lessons' own quiz layouts
+    if (box.matches(".cf-quiz, .agent-quiz, .kx-sort") || box.closest(SKIP) || box.querySelector(".rc, .fb-sort, .cf, .ab, .kx-sort")) return; // (2026-11-20) a game with cards to drag keeps its layout // lessons' own quiz layouts
     var so = false, sf = false, sl = false;
     walk(function (kind) {
       if (kind === "ask") {
@@ -1463,6 +1508,35 @@ b,strong{font-weight:700}
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
+<script id="t219-swipe">
+window.t219Swipe = function (el, go) {
+  var PHONE = matchMedia("(max-width:600px)");
+  var slides = function (n) { for (var e = n; e && e !== el; e = e.parentElement) { var o = getComputedStyle(e).overflowX; if ((o === "auto" || o === "scroll") && e.scrollWidth > e.clientWidth + 1) return true; } return false; };
+  var fire = function (dx, dy) { if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.4) return; go(dx > 0 ? 1 : -1); };
+  var tx = null, ty = 0;
+  el.addEventListener("touchstart", function (e) { if (!PHONE.matches || e.touches.length !== 1 || slides(e.target)) { tx = null; return; } tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener("touchend", function (e) { if (tx === null) return; var t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty; tx = null; fire(dx, dy); }, { passive: true });
+  el.addEventListener("touchcancel", function () { tx = null; });
+  var mx = null, my = 0;
+  el.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse" || e.button !== 0 || !PHONE.matches || slides(e.target)) return; mx = e.clientX; my = e.clientY; });
+  el.addEventListener("pointerup", function (e) { if (mx === null || e.pointerType !== "mouse") return; var dx = e.clientX - mx, dy = e.clientY - my; mx = null; fire(dx, dy); });
+  var acc = 0, lock = 0, tm = 0;
+  el.addEventListener("wheel", function (e) {
+    if (!PHONE.matches || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || slides(e.target)) return;
+    e.preventDefault(); if (Date.now() < lock) return;
+    acc += e.deltaX; clearTimeout(tm); tm = setTimeout(function () { acc = 0; }, 260);
+    if (Math.abs(acc) > 50) { var d = acc < 0 ? 1 : -1; acc = 0; lock = Date.now() + 700; go(d); }
+  }, { passive: false });
+  el.classList.add("t219-swipe");
+};
+</script>
+<style>
+@container unit-terms-list (max-width:180px){
+  .ex-list>.ex-tab{display:grid;grid-template-columns:1fr auto;row-gap:3px}
+  .ex-tab>.t{grid-column:1/-1;grid-row:2}
+  .ex-tab>.ok{grid-column:2;grid-row:1}
+}
+</style>
 </head>
 <body>
 
@@ -1524,8 +1598,8 @@ b,strong{font-weight:700}
 
 <!-- SAMAI_PAGE_NAV_START -->
 <nav class="container samai-page-nav" aria-label="التنقل بين صفحات البرنامج">
-  <a class="samai-page-nav__button" href="U1_L3.html" rel="prev" aria-label="السابق: سماي 2 — الوحدة 1 · الدرس 3: الذكاء الاصطناعي في قطاع الصحة"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span>السابق</span></a>
-  <a class="samai-page-nav__button samai-page-nav__button--next" href="U2_L1.html" rel="next" aria-label="التالي: سماي 2 — الوحدة 2 · الدرس 1: قدرات تطبيقات الذكاء الاصطناعي"><span>التالي</span><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+  <a class="samai-page-nav__button" href="U01_L03.html" rel="prev" aria-label="السابق: سماي 2 — الوحدة 1 · الدرس 3: الذكاء الاصطناعي في قطاع الصحة"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i><span>السابق</span></a>
+  <a class="samai-page-nav__button samai-page-nav__button--next" href="U02_L01.html" rel="next" aria-label="التالي: سماي 2 — الوحدة 2 · الدرس 1: قدرات تطبيقات الذكاء الاصطناعي"><span>التالي</span><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
 </nav>
 <!-- SAMAI_PAGE_NAV_END -->
 
@@ -1631,7 +1705,7 @@ const PROGRAMME = {
   title: "الذكاء الاصطناعي في قطاع الصحة",
   icons: ["compass", "wand-magic-sparkles", "gauge-high", "gears", "shield-halved", "seedling"], // its units, as on the welcome page
   // every unit and its lessons, as on the programme page — one station per lesson on the ring
-  units: [{"title":"الذكاء الاصطناعي في قطاع الصحة","lessons":["ما هو الذكاء الاصطناعي؟","كيف تعمل تطبيقات الذكاء الاصطناعي؟","الذكاء الاصطناعي في قطاع الصحة"]},{"title":"قدرات وحدود الذكاء الاصطناعي","lessons":["قدرات تطبيقات الذكاء الاصطناعي","قدرات نماذج الذكاء الاصطناعي","قدرات وكلاء الذكاء الاصطناعي"]},{"title":"رفع الإنتاجية بالذكاء الاصطناعي","lessons":["هندسة الأوامر (Prompt Engineering)","الإنتاجية باستخدام تطبيقات الذكاء الاصطناعي","اختيار تطبيق الذكاء الاصطناعي المناسب للمهمة"]},{"title":"الأتمتة والبرمجة التوليدية","lessons":["أتمتة المهام","البرمجة التوليدية"]},{"title":"الاستخدام المسؤول للذكاء الاصطناعي","lessons":["مبادئ أخلاقيات الذكاء الاصطناعي","التعامل مع البيانات عند استخدام الذكاء الاصطناعي","مراجعة المخرجات والتحقق من الجودة"]},{"title":"تبنّي الذكاء الاصطناعي في قطاع الصحة","lessons":["إلى أين يتّجه الذكاء الاصطناعي في قطاع الصحة؟","المشروع الختامي"]}],
+  units: [{"title":"الذكاء الاصطناعي في قطاع الصحة","lessons":["ما هو الذكاء الاصطناعي؟","كيف تعمل تطبيقات الذكاء الاصطناعي؟","الذكاء الاصطناعي في قطاع الصحة"]},{"title":"قدرات وحدود الذكاء الاصطناعي","lessons":["قدرات تطبيقات الذكاء الاصطناعي","قدرات نماذج الذكاء الاصطناعي","قدرات وكلاء الذكاء الاصطناعي"]},{"title":"رفع الإنتاجية بالذكاء الاصطناعي","lessons":["هندسة الأوامر (Prompt Engineering)","الإنتاجية باستخدام تطبيقات الذكاء الاصطناعي","اختيار تطبيق الذكاء الاصطناعي المناسب للمهمة"]},{"title":"الأتمتة والبرمجة بالتوجيه","lessons":["أتمتة المهام","البرمجة بالتوجيه"]},{"title":"الاستخدام المسؤول للذكاء الاصطناعي","lessons":["مبادئ أخلاقيات الذكاء الاصطناعي","التعامل مع البيانات عند استخدام الذكاء الاصطناعي","مراجعة المخرجات والتحقق من الجودة"]},{"title":"تبنّي الذكاء الاصطناعي في قطاع الصحة","lessons":["إلى أين يتّجه الذكاء الاصطناعي في قطاع الصحة؟","المشروع الختامي"]}],
 };
 // 0 = the unit overview; 1, 2, 3 … = that lesson of the unit (lights its station on the ring)
 const LESSON = 0;
@@ -1707,7 +1781,7 @@ const bidi = (t) => t.split(/(\(?[A-Za-z][A-Za-z0-9 .\-]*[A-Za-z0-9.]\)?)/).filt
 UNIT.lessons.forEach((l, i) => {
   const id = `lesson-${i + 1}`;
   const head = el("button", { class: "u-head", type: "button", id: `${id}-head`, "aria-expanded": "false", "aria-controls": `${id}-topics` },
-    el("span", { class: "u-band" }, el("span", { class: "u-num" }, el("small", { class: "u-num-l", text: "الدرس" }), el("span", { text: pad(i + 1) })), el("span", { class: "u-ic" }, icon(l.icon))),
+    el("span", { class: "u-band" }, el("span", { class: "u-num", "aria-hidden": "true", text: pad(i + 1) }), el("span", { class: "u-ic" }, icon(l.icon))),
     el("span", { class: "u-main" },
       el("span", { class: "u-title" }, bidi(l.title)),
       el("span", { class: "u-bar" }, el("span", { class: "u-count topics", text: topicsWord(l.items.length) }), el("span", { class: "chev", "aria-hidden": "true" }, icon("chevron-down")))));
@@ -1799,7 +1873,7 @@ let exIndex = 0;
 const seen = new Set();
 T.forEach((t, j) => {
   const tab = el("button", { class: "ex-tab", type: "button", role: "tab", id: `ex-tab-${j}`, "aria-selected": "false", "aria-controls": "ex-panel", tabindex: "-1" },
-    el("span", { class: "n", "aria-hidden": "true", text: String(j + 1) }), el("span", { class: "t", text: t.ar }), el("i", { class: "fa-solid fa-check ok", "aria-hidden": "true" }));
+    el("span", { class: "n", "aria-hidden": "true", text: String(j + 1) }), el("span", { class: "t" }, el("span", { text: t.ar }), el("span", { class: "ex-tab-en", lang: "en", dir: "ltr", text: t.en })), el("i", { class: "fa-solid fa-check ok", "aria-hidden": "true" }));
   tab.addEventListener("click", () => showTerm(j, true));
   $("#ex-list").append(tab);
   // every term's card content is built once and stacked in one cell (see .ex-stack)
@@ -1811,10 +1885,7 @@ T.forEach((t, j) => {
 $("#ex-list").addEventListener("keydown", (e) => {
   const step = { ArrowDown: 1, ArrowLeft: 1, ArrowUp: -1, ArrowRight: -1, Home: -exIndex, End: N - 1 - exIndex }[e.key];
   if (step === undefined) return;
-  e.preventDefault();
-  // the ends stop for the keys too (owner, 2026-10-22), as «السابق / التالي» do: no arrow on from the last term, none back from the first
-  const to = Math.max(0, Math.min(N - 1, exIndex + step));
-  if (to !== exIndex) showTerm(to, true, true);
+  e.preventDefault(); showTerm((exIndex + step + N) % N, true, true);
 });
 $("#ex-prev").addEventListener("click", () => { if (exIndex > 0) showTerm(exIndex - 1, true); });
 $("#ex-next").addEventListener("click", () => { if (exIndex < N - 1) showTerm(exIndex + 1, true); });
@@ -1839,7 +1910,8 @@ function showTerm(j, byUser, focus) {
   $(".ex-read").classList.toggle("is-done", seen.size === N);
   $("#ex-read-bar").style.width = `${(seen.size / N) * 100}%`;
 }
-showTerm(0, false);
+const linkedTerm = Number(new URLSearchParams(location.search).get("term")) - 1;
+showTerm(Number.isInteger(linkedTerm) && linkedTerm >= 0 && linkedTerm < N ? linkedTerm : 0, false);
 // phones: the terms are one sideways strip — its edge fades on the side where more terms wait (RTL: scrollLeft runs negative)
 (function stripEdges() {
   const list = $("#ex-list");
@@ -1893,7 +1965,7 @@ function handSettled(f) {
   addEventListener("load", go); t = setTimeout(go, Math.max(50, 8000 - performance.now()));
   return false;
 }
-function pressHint({ host, targets, every = 10000, first = every, max = Infinity, act, hold = 0, done, armed = true, mount = document.body }) {
+function pressHint({ host, targets, every = 10000, first = every, max = Infinity, act, hold = 0, done, armed = true, mount = document.body }) { if (matchMedia("(max-width:600px)").matches) { every = Math.min(every, 5000); first = Math.min(first, 500); }
   // `mount`: where the hand lives — inside a tour's root, so it shows in the tour's full screen too (the browser
   // shows only the full-screen element there)
   const hand = el("span", { class: "auto-hand is-fixed", "aria-hidden": "true" }, icon("hand-pointer"));
@@ -2059,7 +2131,7 @@ if ("IntersectionObserver" in window && !reduced) {
 <script id="t192-text-first">
 /* text first (t192): see the transform's header */
 (function () {
-  var SKIP = ".hero,#toc,.toc,.bar,.trail,.tour-panel,.tour-start,.chat-msg,.win-messages,.ps-chat,.chat-thread,.pt-umsg,.pt-msg,.gf-chat,.ps-msgs,.mt-chat,.chip,button,.btn,.btn-2,.tour-btn,.refs-head,.u-head,.samai-page-nav,.ex-tab,.tsh-view,.apps,.cw-rail,.cw-bar,.cw-rq,label,table,.refs,.win-row";
+  var SKIP = ".rc,.fb-sort,.cf,.ab,.kx-sort,.hero,#toc,.toc,.bar,.trail,.tour-panel,.tour-start,.chat-msg,.win-messages,.ps-chat,.chat-thread,.pt-umsg,.pt-msg,.gf-chat,.ps-msgs,.mt-chat,.chip,button,.btn,.btn-2,.tour-btn,.refs-head,.u-head,.samai-page-nav,.ex-tab,.tsh-view,.apps,.cw-rail,.cw-bar,.cw-rq,label,table,.refs,.win-row";
   var ICON = ".ic-tile,.tile,.pe-big,.fx-big,.cap-icon,.cap-mark,.cb-time-ic,.fw-ic,.lp-ic,.st-ic";
   var FA = /\bfa-/;
   function rootOf() { return document.getElementById("lesson") || document.querySelector("main") || document.body; }
@@ -2111,7 +2183,7 @@ if ("IntersectionObserver" in window && !reduced) {
   function rowsIn(root) {
     var out = [];
     root.querySelectorAll("*").forEach(function (box) {
-      if (box.closest(SKIP) || box.classList.contains("tf-stack")) return;
+      if (box.closest(SKIP) || box.classList.contains("tf-stack") || (innerWidth > 600 && box.matches(".tk-band,.fb-wf-now,.projecttitle")) || (window.samaiKeepBox && samaiKeepBox(box))) return;
       var kids = [].filter.call(box.children, function (c) { return c.getClientRects().length && !placed(c); });
       if (kids.length < 2 || kids.length > 4) return;
       var media = kids.filter(isMedia), ic = media.length ? media : kids.filter(isIcon), trail = null;
@@ -2185,7 +2257,7 @@ if ("IntersectionObserver" in window && !reduced) {
     ["tf-opt", "tf-optl", "tf-optm", "tf-optt"].forEach(function (c) { root.querySelectorAll("." + c).forEach(function (b) { b.classList.remove(c); }); });
     var groups = new Map();
     root.querySelectorAll("button,[role=radio],[role=option],label").forEach(function (b) {
-      if (!b.getClientRects().length) return;
+      if (b.matches(".ex-tab") || !b.getClientRects().length) return;
       var kids = [].filter.call(b.children, function (c) { return c.getClientRects().length && !placed(c); });
       if (kids.length < 2) return;
       var l = kids[0], tl = l.textContent.trim();
@@ -2202,7 +2274,7 @@ if ("IntersectionObserver" in window && !reduced) {
   }
   /* ---- buttons: icons off first, then one under the other (decided for the buttons that stand together) ---- */
   var BTN = "button,.btn,.btn-2,a.btn,a.btn-2";
-  var BTN_SKIP = "#toc,.toc,.pk,.tk,.rl,.ex-tab,.stx-step,.cw-rail,.cw-r,.uv-frame,.chip,.q-opt,.qopt,.q-option,.tour-nav,.tour-icon,.refs-head,.u-head,.orbit,.trail,.srow,.win-top,.ps-chips,.tsh-view,.apps,.tf-opt";
+  var BTN_SKIP = ".rc,.fb-sort,.cf,.ab,.kx-sort,#toc,.toc,.pk,.tk,.rl,.ex-tab,.stx-step,.cw-rail,.cw-r,.uv-frame,.chip,.q-opt,.qopt,.q-option,.tour-nav,.tour-icon,.refs-head,.u-head,.orbit,.trail,.srow,.win-top,.ps-chips,.tsh-view,.apps,.tf-opt";
   function wordsOf(b) { return [].some.call(b.childNodes, function (c) { return (c.nodeType === 3 && c.nodeValue.trim()) || (c.nodeType === 1 && c.tagName !== "I" && c.tagName.toLowerCase() !== "svg" && c.textContent.trim()); }); }
   function hasMark(b) { return [].some.call(b.children, function (c) { return c.tagName === "I" || c.tagName.toLowerCase() === "svg" || c.classList.contains("tour-ic"); }); }
   function buttons(root) {
@@ -2210,7 +2282,7 @@ if ("IntersectionObserver" in window && !reduced) {
     root.querySelectorAll(".tf-btns").forEach(function (g) { g.classList.remove("tf-btns"); });
     var groups = new Map();
     root.querySelectorAll(BTN).forEach(function (b) {
-      if (!b.getClientRects().length || b.closest(BTN_SKIP) || !wordsOf(b)) return;
+      if (!b.getClientRects().length || b.closest(BTN_SKIP) || !wordsOf(b) || (innerWidth > 600 && b.closest(".ac-tabs")) || (innerWidth >= 880 && b.closest(".lt-agents")) || (window.samaiKeepRow && samaiKeepRow(b.parentElement))) return;
       var p = b.parentElement; if (!p) return;
       if (!groups.has(p)) groups.set(p, []); groups.get(p).push(b);
     });
@@ -2256,10 +2328,11 @@ if ("IntersectionObserver" in window && !reduced) {
 </script>
 <script id="t194-unit-video">
 /* the unit's intro video (t194): see the transform's header */
-document.querySelectorAll("#unit-video .uv-frame").forEach(function (frame) {
-  if (typeof UNIT === "undefined") return;
-  var N = UNIT.module, SRC = frame.dataset.src || "videos/intro_" + N + "_1080p.mp4";
-  var unitWord = frame.dataset.kick || (typeof levelLabel === "function" ? levelLabel({ level: "unit", n: N }) : "الوحدة " + N);
+(function () {
+  var frame = document.querySelector("#unit-video .uv-frame");
+  if (!frame || typeof UNIT === "undefined") return;
+  var N = UNIT.module, SRC = "videos/intro_" + N + "_1080p.mp4";
+  var unitWord = typeof levelLabel === "function" ? levelLabel({ level: "unit", n: N }) : "الوحدة " + N;
   var I = function (n) { return '<i class="fa-solid fa-' + n + '" aria-hidden="true"></i>'; };
   frame.setAttribute("role", "region"); frame.setAttribute("aria-label", "فيديو تعريفي: " + unitWord);
   frame.innerHTML =
@@ -2283,11 +2356,9 @@ document.querySelectorAll("#unit-video .uv-frame").forEach(function (frame) {
         '<button type="button" class="uv-b uv-fs" aria-label="ملء الشاشة">' + I("expand") + '</button>' +
       '</div></div>';
   var q = function (s) { return frame.querySelector(s); };
-  // a unit with no intro video in its package shows no player
-  q(".uv-video").addEventListener("error", function () { frame.style.display = "none"; var sec = frame.closest("#unit-video"); if (![].some.call(sec.querySelectorAll(".uv-frame"), function (f) { return f.style.display !== "none"; })) sec.hidden = true; });
   var v = q(".uv-video"), big = q(".uv-big"), hud = q(".uv-hud"), fx = q(".uv-seekfx"), scrub = q(".uv-scrub"), fill = q(".uv-fill"), buf = q(".uv-buf"), thumb = q(".uv-thumb"), tip = q(".uv-tip");
   var bPlay = q(".uv-play"), bMute = q(".uv-mute"), volr = q(".uv-volr"), bRate = q(".uv-rate"), menu = q(".uv-menu"), bFs = q(".uv-fs");
-  q(".uv-unit").textContent = unitWord; q(".uv-title").textContent = frame.dataset.title || UNIT.title;
+  q(".uv-unit").textContent = unitWord; q(".uv-title").textContent = UNIT.title;
   var RM = matchMedia("(prefers-reduced-motion: reduce)");
   var fmt = function (s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   var secsW = function (n) { return n === 1 ? "ثانية" : n === 2 ? "ثانيتين" : n <= 10 ? n + " ثوانٍ" : n + " ثانية"; };
@@ -2426,7 +2497,564 @@ document.querySelectorAll("#unit-video .uv-frame").forEach(function (frame) {
   paintPlay(); paintVol(); paintFs();
   // leaving the page's view pauses it (it never plays unseen)
   if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { es.forEach(function (en) { if (!en.isIntersecting && !v.paused && !isFs()) v.pause(); }); }, { threshold: 0.2 }).observe(frame);
-});
+})();
+</script>
+<script id="t218-explorer-tabs">
+(function () {
+  var PHONE = matchMedia("(max-width:600px)");
+  [].forEach.call(document.querySelectorAll(".explorer"), function (ex) {
+    var list = ex.querySelector(".ex-list"), panel = ex.querySelector(".ex-panel"); if (!list || !panel) return;
+    var tabs = [].slice.call(list.querySelectorAll(".ex-tab")); if (tabs.length < 2) return;
+    var mark = function () {
+      tabs.forEach(function (t) { var tt = t.querySelector(".t"); var alone = PHONE.matches && !!tt && (getComputedStyle(tt).display === "none" || tt.getBoundingClientRect().width < 2); t.classList.toggle("t218-num", alone); });
+    };
+    mark(); addEventListener("resize", mark); if (document.fonts) document.fonts.ready.then(mark);
+    if (window.t219Swipe) t219Swipe(panel, function (d) {
+      var on = 0; tabs.forEach(function (t, i) { if (t.getAttribute("aria-selected") === "true") on = i; });
+      var k = on + d; if (k < 0 || k >= tabs.length) return;
+      tabs[k].click();
+    });
+  });
+  // (owner, the same day, U1_L1 «مراحل الذكاء الاصطناعي»: «هنا برضو المفروض لما الف باصبعي على السكشن يتغير ويروح للي
+  // بعده») the same swipe on every other set of tabs whose part shows in a panel — not in a tour, nor the categories (their
+  // applications slide sideways themselves) nor the model types (their own swipe, t214); a swipe that starts on something
+  // that slides sideways is left to it
+  // (owner, the same day, U3_L3 «تطبيق واحد أم عدة»: «هنا نفس المشكله… لازم اقدر اتنقل بالمحتوى الي بعده باللمس») the sets of
+  // choices that change what shows under them, though they are no tabs: a swipe across what they show picks the next one
+  [[".al", ".al-body", ".al-pick"], [".lt", ".lt-screen", ".lt-agent"], [".tk", ".tk-stage", ".tk-pick"], [".ac", ".fx-panels", ".ac-tab"]].forEach(function (k) {
+    [].forEach.call(document.querySelectorAll(k[0]), function (box) {
+      var area = box.querySelector(k[1]), picks = [].slice.call(box.querySelectorAll(k[2])); if (!area || picks.length < 2 || !window.t219Swipe) return;
+      t219Swipe(area, function (d) {
+        var on = 0; picks.forEach(function (p, i) { if (p.getAttribute("aria-pressed") === "true" || p.getAttribute("aria-selected") === "true" || p.classList.contains("is-on")) on = i; });
+        var n = on + d; if (n < 0 || n >= picks.length) return;
+        picks[n].click();
+      });
+    });
+  });
+  [].forEach.call(document.querySelectorAll('[role="tablist"]'), function (tl) {
+    if (tl.closest(".explorer, .ty, .ac, .tour, .app-tour")) return;
+    var tabs = [].slice.call(tl.querySelectorAll('[role="tab"]')); if (tabs.length < 2) return;
+    var panels = tabs.map(function (t) { return document.getElementById(t.getAttribute("aria-controls") || ""); }).filter(function (p, i, a) { return p && a.indexOf(p) === i; });
+    panels.forEach(function (panel) {
+      panel.classList.add("t218-swipe");
+      if (window.t219Swipe) t219Swipe(panel, function (d) {
+        var on = 0; tabs.forEach(function (t, i) { if (t.getAttribute("aria-selected") === "true") on = i; });
+        var k = on + d; if (k < 0 || k >= tabs.length) return;
+        tabs[k].click();
+      });
+    });
+  });
+})();
+</script>
+<script id="t220-autofit">
+/* (t220, 2026-11-19) dynamic autofit: the page's own parts measure their sizes once (a card deck takes its tallest card's
+   height, a tour places its ring on the part to press), but a row can change its layout later without the width changing
+   (text first, t192, re-decides after every click; a font arrives; a screen is drawn smaller to fit). Then a card's
+   words spill out of it, or the ring stays where a button used to be. This watches for exactly that and asks the parts to
+   measure again, with the signals they already answer (a font arrived: everything is measured again; a resize: the tour
+   places its ring again). Nothing is redrawn while all is in place. */
+(function () {
+  if (window.__t220) return; window.__t220 = 1;
+  var fonts = document.fonts;
+  var tries = new WeakMap(), lastAsk = 0, pend = 0;
+  function seen(e) { return !!(e && e.getClientRects().length) && getComputedStyle(e).visibility !== "hidden"; }
+  // boxes whose height a script fixed: the decks' cards and results, and any part with a measured height of its own
+  function fixedBoxes() {
+    var out = [].slice.call(document.querySelectorAll(".rc-card,.rc-verdict,.fb-sort-card"));
+    [].forEach.call(document.querySelectorAll("[style*='height']"), function (e) { if (e.style.height && /px$/.test(e.style.height)) out.push(e); });
+    return out;
+  }
+  function spills(e) {
+    if (!seen(e) || e.classList.contains("is-probe") || e.classList.contains("is-gone")) return false;
+    var cs = getComputedStyle(e); if (cs.overflowY !== "visible") return false;
+    if (e.scrollHeight - e.clientHeight > 2) {
+      // the extra height must come from content in the flow (not a placed decoration)
+      var bottom = e.getBoundingClientRect().bottom, deep = 0;
+      [].forEach.call(e.children, function (k) { if (!seen(k)) return; var p = getComputedStyle(k).position; if (p === "absolute" || p === "fixed") return; deep = Math.max(deep, k.getBoundingClientRect().bottom - bottom); });
+      return deep > 2;
+    }
+    return false;
+  }
+  function remeasure(why) {
+    var now = Date.now(); if (now - lastAsk < 250) { later(300); return; } lastAsk = now;
+    try { if (fonts && fonts.dispatchEvent) fonts.dispatchEvent(new Event("loadingdone")); } catch (e) {}
+    try { dispatchEvent(new Event("resize")); } catch (e) {}
+    later(450); // and look again once they have
+  }
+  function check() {
+    pend = 0;
+    var ask = false;
+    fixedBoxes().forEach(function (e) {
+      if (!spills(e)) { tries.delete(e); return; }
+      var n = (tries.get(e) || 0) + 1; tries.set(e, n);
+      if (n <= 3) ask = true;   // a part that cannot be helped is left after three tries (no loop)
+    });
+    if (ask) remeasure();
+  }
+  function later(ms) { clearTimeout(pend); pend = setTimeout(function () { requestAnimationFrame(check); }, ms || 120); }
+  addEventListener("load", function () { later(600); later(1500); });
+  if (fonts && fonts.ready) fonts.ready.then(function () { later(500); });
+  addEventListener("resize", function () { later(500); }, { passive: true });
+  document.addEventListener("click", function () { setTimeout(function () { later(80); }, 420); setTimeout(function () { later(80); }, 1300); }, true);
+  // a row re-laid out by text first (t192/t179) or a card dealt: look again
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) { var c = list[i].target.className; if (typeof c === "string" && /\btf-|\brc-card\b|\bfb-sort-card\b|\bis-top\b/.test(c + " " + (list[i].oldValue || ""))) { later(160); return; } }
+    });
+    var root = document.getElementById("lesson") || document.querySelector("main") || document.body;
+    mo.observe(root, { attributes: true, attributeFilter: ["class"], attributeOldValue: true, subtree: true });
+  }
+
+  /* the tour's ring and hand: placed on the part to press when the step starts; if the part then moves inside the tour
+     (its row re-laid out, the screen fitted again) while the ring stays, the tour is asked to place them again */
+  var marks = new Map();
+  // where the ring belongs: the part, grown (as the tour grows it) to any open menu inside it
+  function want(tg) {
+    var r = tg.getBoundingClientRect(), a = [r.left, r.top, r.right, r.bottom];
+    [].forEach.call(tg.querySelectorAll("[data-tour-include]"), function (m) {
+      if (!m.getClientRects().length) return; var q = m.getBoundingClientRect();
+      a = [Math.min(a[0], q.left), Math.min(a[1], q.top), Math.max(a[2], q.right), Math.max(a[3], q.bottom)];
+    });
+    return a;
+  }
+  function watch() {
+    document.querySelectorAll(".tour").forEach(function (t) {
+      var tg = t.querySelector(".is-target"), spot = t.querySelector(".tour-spot");
+      if (!tg || !spot || !seen(tg)) { marks.delete(t); return; }
+      var s = spot.getBoundingClientRect(), a = want(tg);
+      var off = Math.max(Math.abs(s.left - a[0]), Math.abs(s.top - a[1]), Math.abs(s.right - a[2]), Math.abs(s.bottom - a[3]));
+      var still = [s.left, s.top, s.width, s.height].map(Math.round).join(), key = spot.style.cssText, m = marks.get(t);
+      if (!m || m.key !== key || m.tg !== tg) { m = { key: key, tg: tg, asked: 0, still: still, bad: 0 }; marks.set(t, m); }
+      // the ring sits a few pixels outside its part (more on a scaled screen); past that, while the ring itself is at rest
+      // (not gliding to the part), on two looks running: the part moved and the ring did not: place it again
+      if (off > 16 && still === m.still) m.bad++; else m.bad = 0;
+      m.still = still;
+      if (m.bad >= 2 && m.asked < 4) { m.asked++; m.bad = 0; dispatchEvent(new Event("resize")); }
+    });
+  }
+  setInterval(function () { if (!document.hidden && document.querySelector(".tour .is-target")) watch(); }, 200);
+})();
+</script>
+<script id="t231-steady">
+/* (t231, 2026-12-02) while the learner works in the page (a press, a key) and for a while after, the browser does not move
+   the page to keep some other part where it was (scroll anchoring): a block that grows under the learner's eyes (a prompt
+   typing itself in, a result filling) moved the page under them, by up to the page's height. */
+(function () {
+  if (window.__t231) return; window.__t231 = 1;
+  var R = document.documentElement, t = 0;
+  function hold() { R.style.overflowAnchor = "none"; clearTimeout(t); t = setTimeout(function () { R.style.overflowAnchor = ""; }, 8000); }
+  ["pointerdown", "keydown"].forEach(function (k) { addEventListener(k, hold, true); });
+})();
+</script>
+<style id="t241-tracker-css">
+/* (t241, 2026-12-09) the DPO-style progress tracker in Samai's palette (navy + --brand-teal) */
+.t241-ring .tr{fill:none;stroke:var(--navy-100,#E8EEF7)}
+.t241-ring .fl{fill:none;stroke:var(--brand-teal,#00AD8B);stroke-linecap:round;transition:stroke-dashoffset .5s ease}
+.t241-ring .ck{fill:none;stroke:var(--brand-teal,#00AD8B);stroke-linecap:round;stroke-linejoin:round}
+/* the ring at the end of «أقسام الدرس» */
+.t241-prog{flex:none;display:inline-flex;align-items:center;gap:8px;margin-inline-start:auto;padding-inline-start:12px;border-inline-start:1px solid var(--line,#E3E9F2);color:var(--text-primary,#002366);line-height:1.2}
+.t241-prog-t{display:flex;flex-direction:column;white-space:nowrap}
+.t241-prog-t b{font-size:14px;font-weight:700}
+.t241-prog-t span{font-size:11px;font-weight:500;color:var(--muted,#6C737F)}
+.t241-prog.is-done .t241-prog-t b{color:#00806A}
+@media (max-width:600px){.t241-prog{gap:6px;padding-inline-start:8px}.t241-prog-t span{display:none}.t241-prog-t b{font-size:13px}}
+/* on each activity */
+.t241-st{display:flex;align-items:center;gap:6px;width:-moz-fit-content;width:fit-content;max-width:100%;margin:0 0 10px;padding:4px 12px;border-radius:999px;border:1px solid var(--line,#E3E9F2);background:var(--navy-50,#F4F7FC);color:var(--text-primary,#002366);font-size:12.5px;font-weight:600;line-height:1.5}
+.t241-st.is-done{background:#EAF7F4;border-color:#00AD8B55;color:#00806A}
+.t241-st .dot{flex:none;width:11px;height:11px;border-radius:50%;border:2px solid var(--navy-300,#A9BAD6)}
+.t241-st .s{display:none}
+@media (max-width:600px){.t241-st .l{display:none}.t241-st .s{display:inline}}
+/* the end of the lesson (replaces the old list of what is left) */
+.acts-box{display:none!important}
+.t241-sum{margin-block:16px 8px}
+.t241-sum .in{padding:20px 24px;border:1px solid var(--line,#E3E9F2);border-radius:16px;background:var(--navy-50,#F4F7FC)}
+.t241-sum.is-done .in{border-color:#00AD8B66;background:#EAF7F4}
+.t241-sum-h{display:flex;align-items:center;gap:14px}
+.t241-sum-h .t241-ring{flex:none}
+.t241-sum-h .k{margin:0;font-size:12px;font-weight:600;color:var(--muted,#6C737F)}
+.t241-sum-h h3{margin:2px 0 4px;font-size:18px;color:var(--text-primary,#002366)}
+.t241-sum-h p{margin:0;font-size:13.5px;color:var(--text,#384250)}
+.t241-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.t241-li{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#E3E9F2);border-radius:10px;background:#fff;font:inherit;font-size:14px;color:var(--text,#384250);text-align:start}
+button.t241-li{cursor:pointer;transition:border-color .2s}
+button.t241-li:hover,button.t241-li:focus-visible{border-color:var(--navy-300,#A9BAD6)}
+.t241-li .ic{flex:none;color:var(--brand-primary,#2F3068)}
+.t241-li .nm{flex:1;min-width:0}
+.t241-li .stt{flex:none;font-size:12px;font-weight:600;color:var(--muted,#6C737F)}
+.t241-li.is-done .ic,.t241-li.is-done .stt,.t241-li.is-done>i{color:#00806A}
+@media (max-width:600px){.t241-sum .in{padding:16px}.t241-sum-h h3{font-size:16px}.t241-li{font-size:13px}}
+/* a unit's intro: each lesson card */
+.t241-lc{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;font-weight:600;color:var(--muted,#6C737F)}
+.t241-lc .tx{flex:none;display:inline-flex;align-items:center;gap:4px}
+.t241-lc .br{flex:1;height:6px;border-radius:99px;background:var(--navy-100,#E8EEF7);overflow:hidden}
+.t241-lc .br i{display:block;height:100%;border-radius:inherit;background:var(--brand-teal,#00AD8B)}
+.t241-lc.is-done{color:#00806A}
+/* (t1213) the ring opens the list of what is left (in place of the box at the end of the lesson) */
+button.t241-prog{font:inherit;background:none;border:0;border-inline-start:1px solid var(--line,#E3E9F2);border-radius:0;cursor:pointer;text-align:start;padding-block:2px}
+button.t241-prog:hover .t241-prog-t b,button.t241-prog.is-open .t241-prog-t b{text-decoration:underline;text-underline-offset:3px}
+button.t241-prog:focus-visible{outline:2px solid var(--brand-teal,#00AD8B);outline-offset:3px;border-radius:8px}
+.t241-prog>.fa-chevron-down{font-size:11px;color:var(--muted,#6C737F);transition:transform .2s}
+.t241-prog.is-open>.fa-chevron-down{transform:rotate(180deg)}
+.t241-sum{display:none!important}
+.t241-dd{position:fixed;z-index:2147483000;box-sizing:border-box;overflow:auto;padding:16px;border:1px solid var(--line,#E3E9F2);border-radius:16px;background:#fff;box-shadow:0 16px 40px rgba(0,35,102,.16);direction:rtl;text-align:right;font-family:inherit;color:var(--text,#384250)}
+.t241-dd[hidden]{display:none}
+.t241-dd-h{display:flex;flex-direction:column;gap:2px;margin:0 2px 12px}
+.t241-dd-h b{font-size:17px;color:var(--text-primary,#002366)}
+.t241-dd-h span{font-size:12.5px;color:var(--muted,#6C737F)}
+.t241-dd.is-done .t241-dd-h b{color:#00806A}
+.t241-dd-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.t241-dr{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line,#E3E9F2);border-radius:14px;background:#fff;font:inherit;text-align:start;color:inherit}
+button.t241-dr{cursor:pointer;transition:border-color .2s,background .2s}
+button.t241-dr:hover,button.t241-dr:focus-visible{border-color:var(--navy-300,#A9BAD6);background:var(--navy-50,#F4F7FC);outline:none}
+.t241-dr .no{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy-50,#F4F7FC);font-size:13px;font-weight:700;color:var(--text-primary,#002366)}
+.t241-dr .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t241-dr .tx b{font-size:14.5px;font-weight:700;color:var(--text-primary,#002366)}
+.t241-dr .tx span{font-size:12.5px;color:var(--muted,#6C737F)}
+.t241-dr>i{flex:none;color:var(--text-primary,#002366)}
+.t241-dr.is-done{background:#F4FBF9;border-color:#00AD8B44}
+.t241-dr.is-done .no{background:#EAF7F4;color:#00806A}
+.t241-dr.is-done .tx span,.t241-dr.is-done>i{color:#00806A}
+@media (max-width:600px){.t241-dd{padding:12px;border-radius:14px}.t241-dr{padding:10px 12px;gap:10px}.t241-dr .tx b{font-size:13.5px}}
+
+</style>
+<script id="t241-tracker">
+/* (t241, 2026-12-09) the lesson's progress, shown the way the DPO course shows it (user: «add the same tracker as the DPO
+   progress tracker for SAMAI 2»):
+   · lesson: a ring with the lesson's percentage at the end of «أقسام الدرس»; on each activity a chip — done, or what is left
+     to do; at the end of the lesson what is done and what is left, each left item with a way to it (DPO pd-lsum);
+   · unit intro: on each lesson card of «محتوى الوحدة», that lesson's progress (DPO pd-lcprog) — from this browser's record
+     of the learner's lessons, shown once at least one lesson of the unit has one.
+   The percentage is the one the page reports to the platform (cmi.progress_measure): (sections read + activities done) / 2. */
+(function () {
+  'use strict';
+  if (window.__t241) return; window.__t241 = 1;
+  var S = window.__SAMAI_SCO || {};
+  var pad = function (n) { return ('0' + (n || 0)).slice(-2); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var get = function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  var put = function (k, x) { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { } };
+  var who = function () { return window.samaiSco && samaiSco.who ? ':' + samaiSco.who : ''; };
+  var sumKey = function (u, l) { return 'samai2:sum:' + (S.sec ? S.sec + ':' : '') + 'U' + pad(u) + ':L' + pad(l) + who(); };
+  var ic = function (n) { return '<i class="fa-solid fa-' + n + '" aria-hidden="true"></i>'; };
+  function ring(p, big) {
+    var r = big ? 22 : 14, w = big ? 5 : 4, s = (r + w) * 2, c = 2 * Math.PI * r, m = s / 2;
+    return '<svg class="t241-ring" viewBox="0 0 ' + s + ' ' + s + '" width="' + s + '" height="' + s + '" aria-hidden="true">' +
+      '<circle class="tr" cx="' + m + '" cy="' + m + '" r="' + r + '" stroke-width="' + w + '"/>' +
+      '<circle class="fl" cx="' + m + '" cy="' + m + '" r="' + r + '" stroke-width="' + w + '" stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + (c * (1 - p / 100)).toFixed(2) + '" transform="rotate(-90 ' + m + ' ' + m + ')"/>' +
+      (p >= 100 ? '<path class="ck" d="M' + (m - r * .38).toFixed(1) + ' ' + (m + r * .02).toFixed(1) + 'l' + (r * .26).toFixed(1) + ' ' + (r * .26).toFixed(1) + ' ' + (r * .5).toFixed(1) + ' -' + (r * .52).toFixed(1) + '" stroke-width="' + (w * .75).toFixed(1) + '"/>' : '') + '</svg>';
+  }
+  function go(el) { if (!el) return; try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); } }
+
+  /* ---------- a lesson ---------- */
+  /* (t1213, 2026-12-13) user: «relocate the progress … to be in same place as the progress, not at the end, and put it as a
+     drop list»: the ring in «أقسام الدرس» opens a list of the lesson's activities — what is done, and for each one left what
+     is left to do in it, with a way to it. Nothing at the end of the lesson any more. */
+  function lesson() {
+    var A = window.samaiActs, L = window.samaiSco && samaiSco.lesson;
+    if (!A || !A.items || !A.ready() || !L) { setTimeout(lesson, 400); return; }
+    var toc = document.querySelector('#toc .toc-inner'), host = document.getElementById('lesson');
+    if (!host) return;
+    var prog = null, dd = document.createElement('div');
+    dd.className = 't241-dd'; dd.id = 't241-dd'; dd.hidden = true; dd.setAttribute('role', 'dialog'); dd.setAttribute('aria-label', 'إنجاز الدرس');
+    document.body.appendChild(dd);
+    if (toc) {
+      prog = document.createElement('button'); prog.type = 'button'; prog.className = 't241-prog';
+      prog.setAttribute('aria-haspopup', 'dialog'); prog.setAttribute('aria-expanded', 'false'); prog.setAttribute('aria-controls', 't241-dd');
+      toc.appendChild(prog);
+    }
+    var chips = {}, lastSig = '', lastList = '';
+    var secNo = function (sec) { var all = L.secs || []; for (var k = 0; k < all.length; k++) if (all[k] === sec || all[k].id === (sec && sec.id)) return k + 1; return ''; };
+    var nameOf = function (sec, el) {
+      var h = sec && sec.querySelector('h2');
+      return h ? h.textContent.trim() : '';
+    };
+    var KIND = {
+      quiz: { icon: 'circle-question', left: 'أجب عن الأسئلة حتى تظهر النتيجة لإكماله', fallback: 'اختبر فهمك' },
+      video: { icon: 'circle-play', left: 'شاهد المقطع حتى نهايته لإكماله', fallback: 'مقطع مرئي' },
+      act: { icon: 'hand-pointer', left: 'افتح جميع عناصر النشاط لإكماله', fallback: 'نشاط' }
+    };
+    // what is left in one activity, in the learner's words
+    function leftOf(i, st) {
+      var el = i.el;
+      if (i.kind === 'quiz') return 'أجب عن الأسئلة كلها حتى تظهر نتيجتك';
+      if (i.kind === 'video') return 'شاهد المقطع حتى نهايته';
+      if (el && el.querySelector('.ps-win')) return 'أرسل الأمر حتى تظهر النتيجة';
+      if (el && el.querySelector('.tour')) return 'أكمل الجولة حتى آخر خطوة';
+      if (st && st.need) return 'افتح كل العناصر (فتحت ' + Math.min(st.got, st.need) + ' من ' + st.need + ')';
+      return 'تفاعل مع النشاط لإكماله';
+    }
+    function place() {
+      if (!prog || dd.hidden) return;
+      var r = prog.getBoundingClientRect(), w = Math.min(420, innerWidth - 24);
+      dd.style.width = w + 'px';
+      dd.style.top = Math.round(r.bottom + 8) + 'px';
+      // under the ring, kept inside the screen
+      var left = document.dir === 'rtl' || document.documentElement.dir === 'rtl' ? r.left : r.right - w;
+      dd.style.left = Math.round(Math.max(12, Math.min(left, innerWidth - w - 12))) + 'px';
+      dd.style.maxHeight = Math.max(200, innerHeight - r.bottom - 24) + 'px';
+    }
+    function open(on) {
+      if (!prog) return;
+      dd.hidden = !on; prog.setAttribute('aria-expanded', on ? 'true' : 'false'); prog.classList.toggle('is-open', on);
+      if (on) { lastList = ''; paint(); place(); }
+    }
+    function paint() {
+      var items = A.items(), secs = L.secs, seen = L.rec.seen || {}, stats = {};
+      try { A.list().forEach(function (x) { stats[x.key] = x; }); } catch (e) { }
+      var n = secs.filter(function (s) { return seen[s.id]; }).length, N = secs.length;
+      var d = items.filter(function (i) { return i.done; }).length, M = items.length;
+      var ok = !!(L.was && L.was()) || (M ? d === M : n >= N);
+      var p = ok ? 100 : Math.min(99, Math.floor((M ? d / M : (N ? n / N : 1)) * 100));
+      var sig = [p, ok, n, d].concat(items.map(function (i) { var x = stats[i.key]; return i.key + (i.done ? 1 : 0) + (i.el && i.el.isConnected ? 1 : 0) + (x ? ':' + x.got : ''); })).join('|');
+      var lost = items.some(function (i) { var c = chips[i.key]; return !c || !c.isConnected || c.nextElementSibling !== i.el; });
+      if (sig !== lastSig || lost) {
+        lastSig = sig;
+        put(sumKey(S.u, S.l), { p: p, ok: ok, at: Date.now() });
+        if (prog) {
+          prog.classList.toggle('is-done', ok);
+          prog.setAttribute('aria-label', 'إنجاز الدرس: ' + p + '% — اعرض ما بقي');
+          prog.innerHTML = ring(p) + '<span class="t241-prog-t"><b>' + (ok ? 'اكتمل الدرس' : '<bdi dir="ltr">' + p + '%</bdi>') + '</b></span>' + ic('chevron-down');
+        }
+        items.forEach(function (i) {
+          if (!i.el || !i.el.isConnected) return;
+          var c = chips[i.key];
+          if (!c) { c = chips[i.key] = document.createElement('div'); }
+          if (c.nextElementSibling !== i.el) i.el.parentNode.insertBefore(c, i.el);
+          var K = KIND[i.kind] || KIND.act;
+          c.className = 't241-st ' + (i.done ? 'is-done' : 'is-todo');
+          c.innerHTML = i.done ? ic('circle-check') + '<span>اكتمل النشاط</span>' : '<span class="dot" aria-hidden="true"></span><span class="l">' + esc(leftOf(i, stats[i.key])) + '</span><span class="s">لم يكتمل</span>';
+        });
+      }
+      if (dd.hidden) return;
+      // the list (kept as it is while nothing in it changes, so a press on it is not lost)
+      var rows = items.map(function (i, k) {
+        var st = stats[i.key], sec = i.sec || (i.el && i.el.closest('#lesson > .section')), no = secNo(sec) || (k + 1);
+        var nm = esc(nameOf(sec, i.el) || (KIND[i.kind] || KIND.act).fallback);
+        return i.done
+          ? '<li><div class="t241-dr is-done"><span class="no">' + no + '</span><span class="tx"><b>' + nm + '</b><span>اكتمل</span></span>' + ic('circle-check') + '</div></li>'
+          : '<li><button type="button" class="t241-dr is-todo" data-go="' + esc(i.key) + '"><span class="no">' + no + '</span><span class="tx"><b>' + nm + '</b><span>' + esc(leftOf(i, st)) + '</span></span>' + ic('arrow-left') + '</button></li>';
+      });
+      var list = '<div class="t241-dd-h"><b>' + (ok ? 'اكتمل الدرس' : 'بقي ' + (M - d) + ' من ' + M + ' أنشطة') + '</b><span>' +
+        (ok ? 'أنهيت أنشطة الدرس كلها' : 'يكتمل الدرس حين تنهي كل نشاط فيه') + '</span></div>' +
+        (rows.length ? '<ol class="t241-dd-l">' + rows.join('') + '</ol>' : '');
+      if (list !== lastList) { lastList = list; dd.innerHTML = list; }
+      dd.classList.toggle('is-done', ok);
+    }
+    // (t1213) user: «the progress tracker should [open] via hovering, not clicking»: the list shows while the pointer is on the
+    // ring or on the list itself; a touch screen, which has no hover, opens it with a tap
+    var hoverable = !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches), shut = 0;
+    var stay = function () { clearTimeout(shut); };
+    var leave = function () { clearTimeout(shut); shut = setTimeout(function () { open(false); }, 250); };
+    if (prog) {
+      prog.addEventListener('mouseenter', function () { if (!hoverable) return; stay(); if (dd.hidden) open(true); });
+      prog.addEventListener('mouseleave', function () { if (hoverable) leave(); });
+      dd.addEventListener('mouseenter', function () { if (hoverable) stay(); });
+      dd.addEventListener('mouseleave', function () { if (hoverable) leave(); });
+      prog.addEventListener('focus', function () { if (hoverable && dd.hidden) open(true); });
+      prog.addEventListener('click', function (e) { e.stopPropagation(); if (hoverable) { stay(); if (dd.hidden) open(true); return; } open(dd.hidden); });
+    }
+    dd.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var b = e.target.closest('[data-go]'); if (!b) return;
+      var k = b.getAttribute('data-go'), it = A.items().filter(function (i) { return i.key === k; })[0];
+      open(false); go(it && it.el);
+    });
+    document.addEventListener('click', function (e) { if (!dd.hidden && !dd.contains(e.target) && !(prog && prog.contains(e.target))) open(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !dd.hidden) { open(false); if (prog) prog.focus(); } });
+    addEventListener('resize', place); addEventListener('scroll', place, true);
+    paint(); setInterval(paint, 1000);
+    ['click', 'tourcomplete', 'ended'].forEach(function (t) { document.addEventListener(t, function () { setTimeout(paint, 60); }, true); });
+  }
+
+  /* ---------- a unit's intro: each lesson card shows that lesson's progress ---------- */
+  function intro() {
+    var tries = 0;
+    function paint() {
+      var heads = document.querySelectorAll('#path .u-head[id^="lesson-"]');
+      if (!heads.length) { if (tries++ < 40) setTimeout(paint, 500); return; }
+      var info = [].map.call(heads, function (h) {
+        var l = +(h.id.match(/lesson-(\d+)-head/) || [])[1], rec = get('samai2:' + (S.sec ? S.sec + ':' : '') + 'U' + pad(S.u) + ':L' + pad(l) + who()), sm = get(sumKey(S.u, l));
+        var ok = !!((rec && rec.done) || (sm && sm.ok)), p = ok ? 100 : (sm ? sm.p : 0);
+        return { h: h, ok: ok, p: p, started: !!(rec || sm) };
+      });
+      var any = info.some(function (x) { return x.started; });
+      info.forEach(function (x) {
+        var main = x.h.querySelector('.u-main') || x.h, box = main.querySelector('.t241-lc');
+        if (!any || !x.started) { if (box) box.remove(); return; }
+        if (!box) { box = document.createElement('span'); box.className = 't241-lc'; box.setAttribute('role', 'img'); main.appendChild(box); }
+        box.classList.toggle('is-done', x.ok);
+        box.setAttribute('aria-label', 'إنجاز الدرس: ' + x.p + '%');
+        box.innerHTML = '<span class="tx">' + (x.ok ? ic('circle-check') + 'اكتمل الدرس' : x.started ? 'أنجزت <bdi dir="ltr">' + x.p + '%</bdi>' : 'لم تبدأ بعد') + '</span><span class="br" aria-hidden="true"><i style="width:' + x.p + '%"></i></span>';
+      });
+    }
+    paint(); setInterval(paint, 3000);
+    addEventListener('storage', paint); document.addEventListener('visibilitychange', paint);
+  }
+
+  function start() { if (S.kind === 'lesson') lesson(); else if (S.kind === 'unit') intro(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<style id="t1213m">
+/* (t1213m, 2026-12-13) phone and tablet fixes from the platform test (N90, N92, N93) */
+html{scroll-padding-top:calc(var(--t1213-toc,var(--toc)) + 20px)!important}
+/* N90/N93 · the section tabs: never cut. At any width they wrap onto a second line instead of running off the edge
+   (a lesson with many sections, such as energy U03_L02 with ten, ran off even a desktop screen) */
+#toc .toc-inner{height:auto;flex-wrap:nowrap}
+#toc .toc-list{flex:1 1 auto;min-width:0;flex-wrap:wrap;overflow:visible;row-gap:4px;-webkit-mask-image:none!important;mask-image:none!important}
+#toc .toc-list>.toc-btn{flex:none;max-width:100%}
+/* N90 · below 560px they are numbered steps: the open section shows its name (on two lines if it needs them), the others their number */
+@media (max-width:559px){
+  #toc .toc-list{flex-wrap:nowrap;gap:4px}
+  #toc .toc-list>.toc-btn:not([aria-current="true"]){padding-inline:4px}
+  #toc .toc-list>.toc-btn:not([aria-current="true"])>span:not(.n){display:none}
+  #toc .toc-list>.toc-btn[aria-current="true"]{flex:1 1 auto;min-width:0}
+  #toc .toc-list>.toc-btn[aria-current="true"]>span:not(.n){min-width:0;white-space:normal;line-height:1.3;text-align:start;overflow-wrap:anywhere}
+}
+/* N90 · a strip of cards that scrolls sideways shows it: arrows and a dot per card */
+.t1213-sbar{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0 4px}
+.t1213-sbar[hidden]{display:none}
+.t1213-sbar button.ar{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--navy-200,#C9D4E6);background:var(--surface,#fff);color:var(--text-primary,#002366);font-size:13px;cursor:pointer}
+.t1213-sbar button.ar:disabled{opacity:.35;cursor:default}
+.t1213-sbar .dots{display:flex;align-items:center;gap:6px}
+.t1213-sbar .dots button{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:var(--navy-200,#C9D4E6);cursor:pointer;transition:width .2s,background .2s}
+.t1213-sbar .dots button[aria-current="true"]{width:20px;background:var(--brand-teal,#00AD8B)}
+.t1213-sbar .cnt{min-width:44px;text-align:center;font-size:13px;font-weight:600;color:var(--muted,#6C737F)}
+/* N92 · a step activity on a phone: the step row and a compact «السابق / التالي» row stay above the step, the step scrolls on its own */
+.t1213-step{display:none}
+.t1213-on .t1213-step{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--navy-100,#E8EEF7);border-radius:12px;background:var(--surface,#fff);box-shadow:0 6px 16px -12px #00133D55}
+.t1213-on .t1213-step button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--navy-200,#C9D4E6);background:var(--navy-50,#F4F7FC);color:var(--text-primary,#002366);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.t1213-on .t1213-step button:disabled{opacity:.4;cursor:default}
+.t1213-on .t1213-step .c{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1.35;text-align:center}
+.t1213-on .t1213-step .c b{font-size:14px;color:var(--text-primary,#002366)}
+.t1213-on .t1213-step .c small{font-size:11.5px;color:var(--muted,#6C737F)}
+.t1213-on>.stx-rail,.t1213-on>.ex-side,.t1213-on>.t1213-step{position:sticky;z-index:5}
+.t1213-on>.ex-side{background:var(--surface,#fff)}
+.t1213-on{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-template-areas:"rail" "bar" "panel"!important}
+.t1213-on>.stx-rail,.t1213-on>.ex-side{grid-area:rail!important}
+.t1213-on>.t1213-step{grid-area:bar!important}
+.t1213-on>.stx-panel,.t1213-on>.ex-panel{grid-area:panel!important}
+.t1213-on .stx-nav,.t1213-on .ex-nav{display:none!important}
+.t1213-on>.stx-panel,.t1213-on>.ex-panel{overflow-y:auto;overscroll-behavior-y:auto;padding:16px!important}
+.t1213-on>.stx-rail{overflow-x:auto;scrollbar-width:none;grid-template-columns:repeat(var(--n),minmax(54px,1fr))}
+.t1213-on>.stx-rail::-webkit-scrollbar{display:none}
+.t1213-on .stx-ex .art,.t1213-on .stx-ex .ill,.t1213-on .stx-ex-scene .ill,.t1213-on .stx-visual .ill{max-width:170px!important;max-height:130px;margin-inline:auto}
+.t1213-on .stx-ex .art svg,.t1213-on .stx-ex .ill svg,.t1213-on .stx-ex-scene .ill svg,.t1213-on .stx-visual .ill svg{max-height:130px}
+</style>
+<script id="t1213m-js">
+(function () {
+  'use strict';
+  if (window.__t1213m) return; window.__t1213m = 1;
+  var PHONE = matchMedia('(max-width:699px)');
+  var vis = function (e) { return !!(e && (e.offsetWidth || e.offsetHeight || e.getClientRects().length)); };
+  var tocH = function () { var t = document.getElementById('toc'); return t && vis(t) ? Math.round(t.getBoundingClientRect().height) : 0; };
+  var rtl = function (e) { return getComputedStyle(e).direction === 'rtl'; };
+  var ic = function (n) { return '<i class="fa-solid fa-' + n + '" aria-hidden="true"></i>'; };
+
+  /* ---------- the bar's height: jumps and pinned rows sit under it ---------- */
+  function bar() { document.documentElement.style.setProperty('--t1213-toc', tocH() + 'px'); }
+
+  /* ---------- N90 · sideways strips get arrows and dots ---------- */
+  var SKIP = 'pre,code,textarea,table,#toc,.apps-row,.stx-rail,.ex-list,.t241-dd,[role=dialog]';
+  var strips = [];
+  function kids(s) { return [].filter.call(s.children, function (c) { return vis(c) && !c.classList.contains('t1213-sbar'); }); }
+  function pos(s) {
+    // which card is at the strip's start edge
+    var k = kids(s), sr = s.getBoundingClientRect(), R = rtl(s), best = 0, bd = 1e9;
+    k.forEach(function (c, i) { var r = c.getBoundingClientRect(), d = Math.abs(R ? r.right - sr.right : r.left - sr.left); if (d < bd) { bd = d; best = i; } });
+    var max = s.scrollWidth - s.clientWidth;
+    if (Math.abs(s.scrollLeft) >= max - 4) best = k.length - 1;
+    return { k: k, i: best, start: Math.abs(s.scrollLeft) < 4, end: Math.abs(s.scrollLeft) >= max - 4 };
+  }
+  function goTo(s, i) {
+    var k = kids(s), c = k[Math.max(0, Math.min(k.length - 1, i))]; if (!c) return;
+    var sr = s.getBoundingClientRect(), r = c.getBoundingClientRect();
+    s.scrollBy({ left: rtl(s) ? r.right - sr.right : r.left - sr.left, behavior: 'smooth' });
+  }
+  function paintStrip(x) {
+    var s = x.s, b = x.b, on = s.isConnected && vis(s) && s.scrollWidth > s.clientWidth + 8;
+    b.hidden = !on; if (!on) return;
+    var p = pos(s), n = p.k.length;
+    b.querySelector('.pv').disabled = p.start; b.querySelector('.nx').disabled = p.end;
+    var d = b.querySelector('.dots'), c = b.querySelector('.cnt');
+    if (n <= 10) {
+      c.hidden = true; d.hidden = false;
+      if (d.children.length !== n) { d.innerHTML = ''; for (var i = 0; i < n; i++) { var o = document.createElement('button'); o.type = 'button'; o.setAttribute('aria-label', 'البطاقة ' + (i + 1) + ' من ' + n); o.dataset.i = i; d.appendChild(o); } }
+      [].forEach.call(d.children, function (o, i) { o.setAttribute('aria-current', i === p.i ? 'true' : 'false'); });
+    } else { d.hidden = true; c.hidden = false; c.textContent = (p.i + 1) + ' / ' + n; }
+  }
+  function findStrips() {
+    var root = document.getElementById('lesson'); if (!root) return;
+    root.querySelectorAll('*').forEach(function (s) {
+      if (s.__t1213s || s.children.length < 2 || !vis(s) || s.matches(SKIP) || s.closest(SKIP)) return;
+      var o = getComputedStyle(s).overflowX; if (o !== 'auto' && o !== 'scroll') return;
+      if (s.scrollWidth <= s.clientWidth + 8) return;
+      s.__t1213s = 1;
+      var b = document.createElement('div'); b.className = 't1213-sbar t1213-ui';
+      b.innerHTML = '<button type="button" class="ar pv" aria-label="السابق">' + ic('chevron-right') + '</button><div class="dots"></div><span class="cnt" hidden></span><button type="button" class="ar nx" aria-label="التالي">' + ic('chevron-left') + '</button>';
+      if (!rtl(s)) { b.querySelector('.pv').innerHTML = ic('chevron-left'); b.querySelector('.nx').innerHTML = ic('chevron-right'); }
+      s.parentNode.insertBefore(b, s.nextSibling);
+      var x = { s: s, b: b }; strips.push(x);
+      b.addEventListener('click', function (e) {
+        var t = e.target.closest('button'); if (!t) return;
+        var p = pos(s);
+        if (t.classList.contains('pv')) goTo(s, p.i - 1); else if (t.classList.contains('nx')) goTo(s, p.i + 1); else if (t.dataset.i) goTo(s, +t.dataset.i);
+      });
+      var tm; s.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(function () { paintStrip(x); }, 80); }, { passive: true });
+      s.addEventListener('scrollend', function () { paintStrip(x); }, { passive: true });
+      paintStrip(x);
+    });
+    strips.forEach(paintStrip);
+  }
+
+  /* ---------- N92 · step activities on a phone ---------- */
+  var acts = [];
+  function findSteps() {
+    document.querySelectorAll('#lesson .stx, #lesson .explorer').forEach(function (r) {
+      if (r.__t1213a) return;
+      var side = r.querySelector(':scope > .stx-rail, :scope > .ex-side'), panel = r.querySelector(':scope > .stx-panel, :scope > .ex-panel');
+      var pv = r.querySelector('.ex-step.prev'), nx = r.querySelector('.ex-step.next');
+      if (!side || !panel || !pv || !nx) return;
+      r.__t1213a = 1;
+      var st = r.classList.contains('stx');
+      var b = document.createElement('div'); b.className = 't1213-step t1213-ui'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', st ? 'التنقل بين المراحل' : 'التنقل بين البطاقات');
+      b.innerHTML = '<button type="button" class="pv">' + ic('arrow-right') + '<span>السابق</span></button><span class="c" aria-live="polite"><b></b><small>اسحب الشاشة أو استخدم الأسهم</small></span><button type="button" class="nx"><span>التالي</span>' + ic('arrow-left') + '</button>';
+      side.parentNode.insertBefore(b, side.nextSibling);
+      b.querySelector('.pv').addEventListener('click', function () { pv.click(); });
+      b.querySelector('.nx').addEventListener('click', function () { nx.click(); });
+      acts.push({ r: r, side: side, panel: panel, pv: pv, nx: nx, b: b, st: st, last: -1 });
+    });
+  }
+  function paintStep(a) {
+    var on = PHONE.matches && vis(a.r);
+    a.r.classList.toggle('t1213-on', on);
+    if (!on) { a.panel.style.maxHeight = ''; a.side.style.top = ''; a.b.style.top = ''; return; }
+    var tabs = [].filter.call(a.side.querySelectorAll('[role=tab]'), vis), i = -1;
+    tabs.forEach(function (t, k) { if (t.getAttribute('aria-selected') === 'true') i = k; });
+    a.b.querySelector('b').textContent = (a.st ? 'المرحلة ' : '') + (i + 1) + ' من ' + tabs.length;
+    a.b.querySelector('.pv').disabled = !!a.pv.disabled; a.b.querySelector('.nx').disabled = !!a.nx.disabled;
+    var top = tocH(), sh = Math.round(a.side.getBoundingClientRect().height), bh = Math.round(a.b.getBoundingClientRect().height);
+    a.side.style.top = top + 'px'; a.b.style.top = (top + sh) + 'px';
+    a.panel.style.maxHeight = Math.max(260, innerHeight - top - sh - bh - 24) + 'px';
+    if (i !== a.last) {
+      if (a.last >= 0) a.panel.scrollTop = 0;
+      a.last = i;
+      // keep the open step visible in the row
+      var t = tabs[i]; if (t && a.side.scrollWidth > a.side.clientWidth) { var sr = a.side.getBoundingClientRect(), r = t.getBoundingClientRect(); if (r.left < sr.left || r.right > sr.right) a.side.scrollBy({ left: r.left - sr.left - (sr.width - r.width) / 2, behavior: 'smooth' }); }
+    }
+  }
+
+  var busy = 0;
+  function all() { busy = 0; bar(); findStrips(); findSteps(); acts.forEach(paintStep); }
+  function soon() { if (!busy) busy = setTimeout(all, 250); }
+  function start() {
+    all(); setTimeout(all, 1500); setInterval(function () { bar(); acts.forEach(paintStep); strips.forEach(paintStrip); }, 1000);
+    addEventListener('resize', soon); document.addEventListener('click', soon, true); addEventListener('load', soon);
+    PHONE.addEventListener ? PHONE.addEventListener('change', soon) : PHONE.addListener(soon);
+    if (window.ResizeObserver) { var t = document.getElementById('toc'); if (t) new ResizeObserver(bar).observe(t); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 </script>
 </body>
 </html>
